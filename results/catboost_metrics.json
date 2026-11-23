@@ -1,0 +1,34 @@
+{
+  "model": "catboost",
+  "input_file": "anyang_sales_training_pilot.csv",
+  "target": "매출금액",
+  "excluded_feature_columns": [
+    "매출건수",
+    "분기말_관측점포수",
+    "점포수_기준연월",
+    "점포당_분기매출_참고값"
+  ],
+  "random_state": 42,
+  "test_fraction": 0.2,
+  "train_rows": 36,
+  "test_rows": 9,
+  "iterations": 500,
+  "depth": 6,
+  "learning_rate": 0.03,
+  "fit_seconds": 0.15270475000033912,
+  "test_inference_seconds": 0.00043250000089756213,
+  "train": {
+    "r2": 0.8592503446819122,
+    "mae": 40925542.40703699,
+    "rmse": 80069571.01567556,
+    "mape_pct": 3867.998045928405,
+    "mape_excluded_zero_count": 0
+  },
+  "test": {
+    "r2": 0.28758969862950123,
+    "mae": 65756365.99306778,
+    "rmse": 90504220.43477309,
+    "mape_pct": 2682.071448028644,
+    "mape_excluded_zero_count": 0
+  }
+}

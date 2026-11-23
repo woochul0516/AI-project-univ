@@ -3,19 +3,51 @@
 교내 경진대회 제출용 프로젝트입니다. 현재 화면은 카카오맵에서 위치를 선택하고 주소를 검색하는 단계까지 구현합니다.
 
 ## 파일별 역할
-- `data/geojson/HangJeongDong_ver20261001.geojson`: 2026년 10월 기준 전국 행정동 경계 원본
-- `data/geojson/anyang-si.geojson`: 위 원본에서 안양시 만안구·동안구 행정동 31개를 추출한 경계
-- `config.js`: 카카오맵 api 키를 저장해둔 js 파일(gitignore 설정으로 인해 커밋 안됨)
+
+### 웹 앱
+
+- `index.html`: 앱 화면의 HTML 구조, Kakao 지도 SDK 설정 진입점, 첫 화면 테마 설정
+- `styles.css`: 반응형 화면 레이아웃, 컴포넌트 스타일, 라이트·다크 테마
+- `app.js`: 지도·주소/장소 검색·위치 선택·분석 화면·후보 비교·리포트 UI 동작
+- `analysis-model.mjs`: 업종/반경 상수, 화면 확인용 분석 데이터 생성, 후보 저장·비교·리포트 로직
+- `geo-boundary.mjs`: GeoJSON 폴리곤 안에 좌표가 있는지 판정하는 함수
+- `data/geojson/HangJeongDong_ver20261001.geojson`: 2026년 10월 기준 전국 행정동 경계 원본 자료
+- `data/geojson/anyang-si.geojson`: 안양시 행정동 경계 자료. 지도에서 안양시 안 위치만 허용하는 데 사용합니다.
+- `data/geojson/anyang-commercial-areas.geojson`: 안양시 상권 경계 자료. 선택 위치의 상권을 표시하는 데 사용합니다.
+
+### 테스트와 기획·검증 문서
+
+- `tests/analysis-model.test.mjs`: 업종 분류, 가상 분석, 후보 저장·비교·리포트 로직의 Node 테스트
+- `tests/geo-boundary.test.mjs`: GeoJSON 경계 안팎 및 폴리곤 구멍 판정 테스트
+- `QA_CHECKLIST.md`: 모바일/데스크톱 UI와 기능의 수동 QA 체크리스트
+- `목표/목표.md`: 프로젝트 목표 및 요구사항 문서
+- `목표/초기 기획.png`: 초기 기획 시각 자료
+- `목표/백엔드 목표.png`: 백엔드 목표 시각 자료
+- `목표/최종 프로그램 목표.png`: 최종 프로그램 목표 시각 자료
+
+### CatBoost 실험 산출물
+
+아래 파일은 웹 앱에서 불러오지 않는 별도의 모델 실험 결과입니다. 현재 앱의 분석 결과는 README의 [구현 범위와 데이터 한계](#구현-범위와-데이터-한계)에 적힌 것처럼 가상 데이터입니다.
+
+- `results/catboost_model.pkl`: 학습된 CatBoost 모델 객체
+- `results/catboost_metrics.json`: 학습 설정과 train/test 평가 지표
+- `results/catboost_predictions.csv`: 테스트 데이터의 실제값·예측값·오차
+- `results/catboost_feature_importance.csv`: 모델 특성 중요도 표
+- `results/catboost_feature_importance.png`: 특성 중요도 시각화 이미지
 
 
 ## 실행 방법
 
 1. 카카오디벨로퍼스에서 앱을 만들고 **JavaScript 키**를 확인합니다.
-2. `config.example.js`를 복사해 `config.js`를 만들고 `YOUR_KAKAO_JAVASCRIPT_KEY`를 발급받은 JavaScript 키로 바꿉니다. `config.js`와 `.csv`는 Git에 포함되지 않습니다.
+2. 프로젝트 루트에 `config.js`를 만들고 아래처럼 발급받은 JavaScript 키를 입력합니다. `config.js`는 `.gitignore` 대상입니다.
+
+   ```js
+   window.APP_CONFIG = { kakaoMapAppKey: '발급받은 JavaScript 키' };
+   ```
 3. 프로젝트 루트에서 정적 웹 서버를 실행합니다. 예: `python3 -m http.server 8000`
 4. 브라우저에서 `http://localhost:8000`을 엽니다.
 
-`file://`로 직접 열지 말고 HTTP 주소로 실행해야 합니다. 배포할 때는 `config.js`를 배포 환경에 따로 제공하고 저장소에는 커밋하지 마세요. 브라우저에서 쓰는 JavaScript 키는 페이지에 전달되므로 비밀값이 아닙니다. 카카오디벨로퍼스에서 허용 도메인을 등록해 사용처를 제한하세요.
+`file://`로 직접 열지 말고 HTTP 주소로 실행해야 합니다. 배포할 때도 `config.js`를 배포 환경에 제공하고 저장소에는 커밋하지 마세요. 브라우저에서 쓰는 JavaScript 키는 페이지에 전달되므로 비밀값이 아닙니다. 카카오디벨로퍼스에서 허용 도메인을 등록해 사용처를 제한하세요.
 
 ## 구현 범위와 데이터 한계
 
