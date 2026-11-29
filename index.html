@@ -21,7 +21,7 @@
       })();
     </script>
     <title>밀당 | 창업 입지 분석</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=remove-unused-ui-styles-8" />
   </head>
   <body>
     <div class="studio-shell">
@@ -57,7 +57,6 @@
             <span class="studio-eyebrow">LOCATION / INSIGHT</span>
             <h1>내 가게, 어디가 좋을까요?</h1>
             <p>업종과 위치를 선택해 창업 입지를 살펴보세요.</p>
-            <span class="mock-banner"><span></span> 분석 결과는 화면 확인용 가상 데이터입니다.</span>
           </div>
 
           <div class="studio-panel-content">
@@ -68,9 +67,6 @@
                   <option value="korean">한식</option>
                   <option value="japanese">일식</option>
                   <option value="chinese">중식</option>
-                  <option value="chicken">치킨</option>
-                  <option value="pizza">피자</option>
-                  <option value="burger">햄버거</option>
                 </select>
                 <span class="field-chevron" aria-hidden="true">⌄</span>
               </div>
@@ -83,7 +79,7 @@
                 <select id="subcategory"></select>
                 <span class="field-chevron" aria-hidden="true">⌄</span>
               </div>
-              <small class="field-help">선택한 세부 업종의 가상 예측 결과를 확인합니다.</small>
+              <small class="field-help">학습 자료가 있는 세부 업종만 선택할 수 있습니다.</small>
             </div>
 
             <div class="field-group">
@@ -93,7 +89,7 @@
                 <button type="button" data-radius="500" class="selected" aria-pressed="true">500m</button>
                 <button type="button" data-radius="1000" aria-pressed="false">1km</button>
               </div>
-              <small class="field-help">선택 위치를 중심으로 살펴볼 범위입니다.</small>
+              <small class="field-help">반경별 점포 밀도와 유동인구를 반영합니다.</small>
             </div>
 
             <form id="search-form" class="search-form">
@@ -125,7 +121,6 @@
                 <strong id="selection-address" class="empty">지도에서 위치를 선택해 주세요.</strong>
                 <span class="selection-detail"><span>행정동</span><b id="dong-name">—</b></span>
                 <span class="selection-detail"><span>상권</span><b id="commercial-area">—</b></span>
-                <span class="selection-detail"><span>상권 ID</span><b id="commercial-area-id">—</b></span>
                 <span class="coords"><span id="latitude">—</span>, <span id="longitude">—</span></span>
               </div>
               <span id="selected-check" class="selected-check" hidden aria-label="위치 선택 완료">✓</span>
@@ -136,21 +131,6 @@
               <p id="notice-text">카카오맵과 안양시 경계를 불러오고 있습니다.</p>
             </div>
 
-            <details class="dev-panel">
-              <summary>개발자 테스트 · 오류 상황 확인</summary>
-              <label for="scenario">테스트할 분석 응답</label>
-              <select id="scenario">
-                <option value="success">정상 응답</option>
-                <option value="slow">느린 응답 (2.4초)</option>
-                <option value="data_unavailable">데이터 없음</option>
-                <option value="model_unavailable">모델 오류</option>
-                <option value="server_error">서버 오류</option>
-                <option value="invalid_response">잘못된 JSON 형식</option>
-                <option value="report_error">리포트 오류</option>
-              </select>
-              <p>선택 후 분석 또는 리포트 생성을 눌러 오류 화면을 확인하세요.</p>
-            </details>
-
             <section id="analysis-result" class="studio-result" aria-label="분석 결과" aria-live="polite" hidden>
               <div id="analysis-error" class="inline-error" role="alert" hidden>
                 <div><strong>분석에 실패했습니다.</strong><p id="analysis-error-text"></p></div>
@@ -159,20 +139,23 @@
               <div id="analysis-loading" class="loading-state" hidden><span class="spinner"></span> 분석 결과를 불러오고 있어요.</div>
               <div id="analysis-content" hidden>
                 <div class="result-headline-card">
-                  <span class="result-kicker">MONTHLY SALES ESTIMATE</span>
+                  <span class="result-kicker">ANNUAL SALES ESTIMATE</span>
                   <h2 id="result-title"></h2>
-                  <p id="result-context"></p>
-                  <span class="result-label">예상 월매출 <span class="fake-tag">가상값</span></span>
-                  <div class="headline-number"><span id="monthly-sales"></span><small>만원</small></div>
+                  <span class="result-label">예상 연매출 <span class="fake-tag">모델 참고값</span></span>
+                  <div class="headline-number"><span id="annual-sales"></span><small>만원</small></div>
                   <button id="save-candidate" class="outline-save" type="button">＋ 비교 목록에 추가</button>
                 </div>
                 <div class="metrics-grid">
-                  <article class="metric-card"><span>주변 경쟁업체</span><strong id="competitor-count">자료 없음</strong><small>선택 반경 기준</small></article>
-                  <article class="metric-card"><span>일평균 유동인구</span><strong id="foot-traffic">자료 없음</strong><small>가상 데이터</small></article>
-                  <article class="metric-card"><span>접근성 지수</span><strong id="accessibility-score">자료 없음</strong><small>가상 데이터</small></article>
+                  <article class="metric-card"><span>동종 점포 수</span><strong id="competitor-count">자료 없음</strong><small>선택한 분석 반경 기준</small></article>
+                  <article class="metric-card"><span>시간대 평균 유동인구</span><strong id="foot-traffic">자료 없음</strong><small>관측 행정동 기준</small></article>
                 </div>
-                <p class="result-disclaimer">실제 지역 통계나 학습된 AI 모델의 예측이 아닙니다. 창업 판단에 사용하지 마세요.</p>
-                <button id="open-report" class="report-link" type="button">창업 전략 리포트 열기 <span aria-hidden="true">→</span></button>
+                <section class="nearby-stores" aria-labelledby="nearby-stores-title">
+                  <h3 id="nearby-stores-title">가까운 동종 점포 5곳</h3>
+                  <p><span id="nearby-store-radius">카카오맵 점포 검색</span><br>지도 파란 마커는 아래 카카오맵 점포와 같은 위치입니다.</p>
+                  <div id="nearby-store-list" aria-live="polite"><p class="nearby-store-status">분석 후 주변 점포를 불러옵니다.</p></div>
+                </section>
+                <p class="result-disclaimer">가까운 동일 업종 관측 상권 대표점의 특성을 바탕으로 한 점포당 연매출 추정 참고값입니다. 실제 매출이나 창업 성과를 보장하지 않습니다.</p>
+                <button id="open-report" class="report-link" type="button">입지 분석 리포트 보기 <span aria-hidden="true">→</span></button>
               </div>
             </section>
           </div>
@@ -185,12 +168,12 @@
           </div>
         </aside>
 
-        <p class="studio-map-hint">행정동 경계 안에서 위치를 선택할 수 있습니다. 상권 경계와 연결된 매출 ID를 함께 표시합니다.</p>
+        <p class="studio-map-hint">행정동 경계 안에서 위치를 선택할 수 있습니다. 상권 경계와 상권명을 함께 표시합니다.</p>
 
         <section class="studio-tray" aria-label="비교할 예측 결과">
           <div class="studio-tray-heading"><span>COMPARE</span><strong>비교 목록 <small id="candidate-count">0개</small></strong></div>
           <div id="candidate-list" class="studio-tray-items">
-            <div class="studio-tray-empty">분석 결과를 담아보세요.<span>업종·반경과 관계없이 최대 3개까지 담을 수 있습니다.</span></div>
+            <div class="studio-tray-empty">분석 결과를 담아보세요.<span>업종과 관계없이 최대 3개까지 담을 수 있습니다.</span></div>
           </div>
           <button id="compare-button" class="studio-compare-button" type="button" disabled>▤ 비교하기 <span aria-hidden="true">→</span></button>
         </section>
@@ -202,25 +185,26 @@
           <button class="dialog-close" type="button" data-close-dialog="comparison-dialog" aria-label="비교 닫기">×</button>
         </div>
         <div id="comparison-content"></div>
-        <p class="studio-drawer-note">가상 데이터로 계산한 상대 비교입니다. 데이터가 없는 지표는 점수에서 제외됩니다.</p>
+        <p class="studio-drawer-note">종합 점수는 예상 연매출과 시간대 평균 유동인구를 동일 비중으로 계산합니다. 동종 점포 수는 많고 적음만으로 우열을 정하기 어려워 참고 지표로 별도 표시합니다.</p>
       </dialog>
 
       <dialog id="report-dialog" class="studio-drawer studio-report-drawer" aria-label="창업 전략 리포트">
         <button class="dialog-close report-close" type="button" data-close-dialog="report-dialog" aria-label="리포트 닫기">×</button>
         <section class="report-card">
-          <span class="studio-eyebrow">SAMPLE INSIGHT</span>
-          <h2>AI 창업 전략 리포트</h2>
-          <p class="report-intro">분석 결과를 바탕으로 한 화면 확인용 샘플입니다.</p>
+          <span class="studio-eyebrow">MODEL-BASED SUMMARY</span>
+          <h2>입지 분석 리포트</h2>
+          <p class="report-intro">예측 매출과 같은 업종 관측 지표를 비교해 현장 확인 항목을 정리합니다.</p>
           <div id="report-loading" class="loading-state" hidden><span class="spinner"></span> 리포트를 만들고 있어요.</div>
           <div id="report-error" class="inline-error" role="alert" hidden><div><strong>리포트를 생성하지 못했습니다.</strong><p id="report-error-text"></p></div></div>
           <div id="report-content" class="report-content" hidden></div>
-          <button id="generate-report" class="primary-button" type="button">리포트 생성하기 <span aria-hidden="true">→</span></button>
+          <button id="generate-report" class="primary-button" type="button" hidden>다시 시도</button>
         </section>
       </dialog>
 
       <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+      <button id="scroll-to-top" class="scroll-top-button" type="button" aria-label="맨 위로 이동" title="맨 위로 이동" aria-hidden="true" tabindex="-1">↑</button>
     </div>
     <script src="config.js"></script>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=remove-dev-scroll-top-14"></script>
   </body>
 </html>

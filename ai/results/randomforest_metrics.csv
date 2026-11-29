@@ -1,0 +1,3 @@
+﻿split,rows,r2,mae,rmse,mape_pct,mape_zero_targets_excluded,fit_seconds,inference_seconds,group_cv_r2,selected_parameters
+train,1677,0.563953224874594,158116853.30639184,230879231.01172835,1742.7851187761246,0,3.3523914169927593,0.015403541998239234,-0.16610320463344838,"{""regressor__max_depth"": 6, ""regressor__max_features"": 0.7, ""regressor__min_samples_leaf"": 5}"
+test,369,0.1135249616805678,224360167.74334544,379957669.9225032,708.889774361852,0,3.3523914169927593,0.01317279099021107,-0.16610320463344838,"{""regressor__max_depth"": 6, ""regressor__max_features"": 0.7, ""regressor__min_samples_leaf"": 5}"

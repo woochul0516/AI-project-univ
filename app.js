@@ -1,12 +1,17 @@
 import {
   INDUSTRIES, INDUSTRY_CATEGORIES, RADII, MAX_CANDIDATES, COMPARISON_METRICS,
   addCandidate, analyzeLocation, createCandidate, displayMoney,
-  formatWonToManwon, generateReport, metricText, readCandidates, scoreCandidates,
+  formatAnnualSales, generateReport, metricText, readCandidates, scoreCandidates,
   sameCandidatePlace, writeCandidates,
-} from './analysis-model.mjs';
+} from './analysis-model.mjs?v=remove-dev-scroll-top-14';
 import { findFeatureAtPoint } from './geo-boundary.mjs';
 
 const OUTSIDE_ANYANG_MESSAGE = '안양시 내의 위치를 선택해주세요';
+const MODEL_SUPPORTED_INDUSTRIES = new Set([
+  'korean-home-meal', 'korean-soup', 'korean-grill', 'korean-jokbal-bossam',
+  'japanese-sushi', 'japanese-tonkatsu', 'japanese-ramen-udon',
+  'chinese-jajang-jjamppong', 'chinese-malatang',
+]);
 const mapElement = document.getElementById('map');
 const mapLoading = document.getElementById('map-loading');
 const notice = document.getElementById('notice');
@@ -18,7 +23,6 @@ const searchResults = document.getElementById('search-results');
 const addressElement = document.getElementById('selection-address');
 const dongElement = document.getElementById('dong-name');
 const commercialAreaElement = document.getElementById('commercial-area');
-const commercialAreaIdElement = document.getElementById('commercial-area-id');
 const latitudeElement = document.getElementById('latitude');
 const longitudeElement = document.getElementById('longitude');
 const selectedCheck = document.getElementById('selected-check');
@@ -67,7 +71,11 @@ try {
 }
 
 let map;
+let comparisonMap;
+let comparisonMapOverlays = [];
+let candidateMapOverlays = [];
 let marker;
+let nearbyStoreOverlays = [];
 let radiusCircle;
 let geocoder;
 let placeService;
@@ -130,6 +138,144 @@ function setAnalyzeAvailability() {
   analyzeButton.disabled = !currentSelection || !boundariesReady || Boolean(analysisController);
 }
 
+function clearMapMarkers() {
+  nearbyStoreOverlays.forEach(overlay => overlay.setMap(null));
+  nearbyStoreOverlays = [];
+}
+
+function createPlacePin(position, color, label, zIndex) {
+  const content = document.createElement('div');
+  content.className = 'nearby-market-pin-wrap';
+  content.setAttribute('role', 'img');
+  content.setAttribute('aria-label', label);
+  const pin = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  pin.setAttribute('class', 'nearby-market-pin');
+  pin.setAttribute('viewBox', '0 0 28 38');
+  pin.setAttribute('aria-hidden', 'true');
+  const head = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  head.setAttribute('d', 'M14 1C6.82 1 1 6.82 1 14c0 9.2 13 23 13 23s13-13.8 13-23C27 6.82 21.18 1 14 1Z');
+  head.setAttribute('fill', color);
+  head.setAttribute('stroke', '#fff');
+  head.setAttribute('stroke-width', '2');
+  const center = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  center.setAttribute('cx', '14');
+  center.setAttribute('cy', '14');
+  center.setAttribute('r', '4.5');
+  center.setAttribute('fill', '#fff');
+  pin.append(head, center);
+  content.append(pin);
+  return new kakao.maps.CustomOverlay({
+    map,
+    position,
+    content,
+    xAnchor: 0.5,
+    yAnchor: 1,
+    clickable: false,
+    zIndex,
+  });
+}
+
+const STORE_SEARCH_TERMS = {
+  'korean-home-meal': ['백반', '가정식'], 'korean-soup': ['국밥', '곰탕'],
+  'korean-grill': ['고기구이', '삼겹살'], 'korean-jokbal-bossam': ['족발', '보쌈'],
+  'japanese-sushi': ['초밥', '스시'], 'japanese-tonkatsu': ['돈까스', '돈가스'],
+  'japanese-ramen-udon': ['라멘', '우동'], 'chinese-jajang-jjamppong': ['중국집', '짜장면', '짬뽕'],
+  'chinese-malatang': ['마라탕'],
+};
+
+function loadNearbyStores(context) {
+  const list = document.getElementById('nearby-store-list');
+  document.getElementById('nearby-store-radius').textContent =
+    `카카오맵 점포 검색 · 선택 반경 ${context.radius}m 이내`;
+  nearbyStoreOverlays.forEach(overlay => overlay.setMap(null));
+  nearbyStoreOverlays = [];
+  list.replaceChildren(createElement('p', 'nearby-store-status', '카카오맵에서 주변 점포를 찾고 있습니다.'));
+  const queries = STORE_SEARCH_TERMS[context.industry];
+  if (!placeService || !queries) {
+    list.replaceChildren(createElement('p', 'nearby-store-status', '이 업종의 카카오맵 점포 검색을 지원하지 않습니다.'));
+    return;
+  }
+  const position = new kakao.maps.LatLng(context.location.lat, context.location.lng);
+  const distanceFromSelection = place => {
+    if (place.distance !== undefined && place.distance !== null && place.distance !== '') {
+      const reportedDistance = Number(place.distance);
+      if (Number.isFinite(reportedDistance)) return reportedDistance;
+    }
+    const lat = Number(place.y);
+    const lng = Number(place.x);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return Infinity;
+    const toRadians = degrees => degrees * Math.PI / 180;
+    const deltaLat = toRadians(lat - context.location.lat);
+    const deltaLng = toRadians(lng - context.location.lng);
+    const a = Math.sin(deltaLat / 2) ** 2 + Math.cos(toRadians(context.location.lat)) *
+      Math.cos(toRadians(lat)) * Math.sin(deltaLng / 2) ** 2;
+    return 6371008.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+  const matches = new Map();
+  let pending = queries.length;
+  let searchFailed = false;
+  const renderMatches = () => {
+    if (currentAnalysisContext !== context) return;
+    list.replaceChildren();
+    const nearestStores = [...matches.values()]
+      .sort((left, right) => left.distance - right.distance)
+      .slice(0, 5);
+    nearestStores.forEach(({ place, distance }, index) => {
+        const item = createElement('article', 'nearby-store-item');
+        const details = createElement('div', 'nearby-store-details');
+        details.append(createElement('strong', 'nearby-store-name', `${index + 1}. ${place.place_name}`));
+        details.append(createElement('small', '', `${Math.round(distance).toLocaleString()}m · ${place.road_address_name || place.address_name || '주소 정보 없음'}`));
+        const link = createElement('a', 'nearby-store-link', '카카오맵');
+        link.href = place.place_url || `https://map.kakao.com/link/search/${encodeURIComponent(place.place_name)}`;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', `${place.place_name} 카카오맵에서 보기`);
+        item.append(details, link);
+        list.append(item);
+      });
+    if (map && nearestStores.length) {
+      nearbyStoreOverlays = nearestStores.map(({ place }, index) => createPlacePin(
+        new kakao.maps.LatLng(Number(place.y), Number(place.x)),
+        '#3478f6',
+        `${index + 1}. ${place.place_name}`,
+        10,
+      ));
+      const bounds = new kakao.maps.LatLngBounds();
+      const lat = context.location.lat;
+      const lng = context.location.lng;
+      const latOffset = context.radius / 111320;
+      const lngOffset = context.radius / (111320 * Math.cos(lat * Math.PI / 180));
+      bounds.extend(new kakao.maps.LatLng(lat - latOffset, lng - lngOffset));
+      bounds.extend(new kakao.maps.LatLng(lat + latOffset, lng + lngOffset));
+      nearestStores.forEach(({ place }) => bounds.extend(new kakao.maps.LatLng(Number(place.y), Number(place.x))));
+      map.setBounds(bounds, 44);
+    }
+    if (!list.children.length) {
+      list.append(createElement('p', 'nearby-store-status', searchFailed
+        ? '카카오맵 점포 검색에 실패했습니다. 지도 키와 검색 API 설정을 확인해 주세요.'
+        : `${context.radius}m 안에서 카카오맵 점포 정보를 찾지 못했습니다.`));
+    }
+  };
+  queries.forEach(query => {
+    placeService.keywordSearch(query, (places, status) => {
+      if (currentAnalysisContext !== context) return;
+      if (status === kakao.maps.services.Status.OK && places) {
+        places.forEach(place => {
+          if (!Number.isFinite(Number(place.y)) || !Number.isFinite(Number(place.x))) return;
+          const distance = distanceFromSelection(place);
+          if (distance > context.radius) return;
+          const key = place.id || place.place_url || `${place.place_name}:${place.x}:${place.y}`;
+          if (!matches.has(key) || distance < matches.get(key).distance) matches.set(key, { place, distance });
+        });
+      } else if (status !== kakao.maps.services.Status.ZERO_RESULT) {
+        searchFailed = true;
+      }
+      pending -= 1;
+      if (pending === 0) renderMatches();
+    }, { location: position, radius: context.radius, sort: 'distance', size: 15 });
+  });
+}
+
 function resetAnalysis() {
   analysisRequestId += 1;
   reportRequestId += 1;
@@ -140,6 +286,7 @@ function resetAnalysis() {
   currentAnalysis = null;
   currentAnalysisContext = null;
   currentReport = null;
+  clearMapMarkers();
   analysisResult.hidden = false;
   analysisLoading.hidden = true;
   analysisError.hidden = true;
@@ -178,7 +325,6 @@ function updateSelection(position, address, dongName = '—') {
   };
   const area = updateCommercialArea(position);
   currentSelection.commercialArea = area.name;
-  currentSelection.commercialAreaId = area.id;
   radiusCircle?.setMap(map);
   radiusCircle?.setPosition(position);
   radiusCircle?.setRadius(radius);
@@ -211,20 +357,14 @@ function updateCommercialArea(position) {
   const areas = findCommercialAreasAt(position);
   if (areas.length === 0) {
     commercialAreaElement.textContent = '상권 경계 자료 없음';
-    commercialAreaIdElement.textContent = '—';
-    return { name: '상권 경계 자료 없음', id: '—' };
+    return { name: '상권 경계 자료 없음' };
   }
 
   const names = [...new Set(areas.map(feature => feature.properties.areaName))];
   const types = [...new Set(areas.map(feature => feature.properties.areaType))];
-  const ids = [...new Set(areas.flatMap(feature => feature.properties.salesAreaIds))]
-    .sort((a, b) => Number(a) - Number(b));
   const name = `${names.join(' · ')} (${types.join('/')})`;
-  const id = ids.length === 1 ? ids[0] : ids.length ? `후보: ${ids.join(', ')}` : '연결 ID 없음';
   commercialAreaElement.textContent = name;
-  commercialAreaIdElement.textContent = id;
-  commercialAreaIdElement.title = ids.length > 1 ? '상권명이 매출 자료에서 여러 ID와 일치해 하나로 특정할 수 없습니다.' : '';
-  return { name, id };
+  return { name };
 }
 
 function drawBoundaries() {
@@ -296,7 +436,7 @@ function loadBoundaries() {
       drawCommercialBoundaries();
       boundariesReady = true;
       setAnalyzeAvailability();
-      setNotice('안양시 경계 안에서 위치를 선택하고, 상권 경계와 매출 ID를 확인할 수 있습니다.');
+      setNotice('안양시 경계 안에서 위치를 선택하고, 상권 정보를 확인할 수 있습니다.');
     })
     .catch(error => {
       boundariesReady = false;
@@ -328,6 +468,7 @@ function initMap() {
   try {
     const center = new kakao.maps.LatLng(37.3943, 126.9568);
     map = new kakao.maps.Map(mapElement, { center, level: 7, minLevel: 1, maxLevel: 12 });
+    renderCandidateMapMarkers([...candidates].sort((left, right) => right.saved_at.localeCompare(left.saved_at)));
     marker = new kakao.maps.Marker({ position: center });
     radiusCircle = new kakao.maps.Circle({
       map: null,
@@ -408,7 +549,8 @@ function selectedIndustryCode() {
 
 function updateSubcategoryOptions() {
   const category = INDUSTRY_CATEGORIES.find(item => item.code === industrySelect.value);
-  const subcategories = category?.subcategories ?? [];
+  const subcategories = (category?.subcategories ?? [])
+    .filter(subcategory => MODEL_SUPPORTED_INDUSTRIES.has(subcategory.code));
   subcategorySelect.replaceChildren(...subcategories.map(subcategory => {
     const option = document.createElement('option');
     option.value = subcategory.code;
@@ -418,8 +560,24 @@ function updateSubcategoryOptions() {
   subcategoryGroup.hidden = subcategories.length === 0;
 }
 
+function setRadius(nextRadius) {
+  if (!RADII.includes(nextRadius)) return;
+  if (nextRadius !== radius) {
+    resetAnalysis();
+    radius = nextRadius;
+  }
+  document.querySelectorAll('[data-radius]').forEach(button => {
+    const selected = Number(button.dataset.radius) === radius;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  radiusCircle?.setRadius(radius);
+  renderCandidates();
+}
+
 function renderCandidates() {
   const entries = [...candidates].sort((left, right) => right.saved_at.localeCompare(left.saved_at));
+  renderCandidateMapMarkers(entries);
   candidateCount.textContent = `${entries.length}개`;
   compareButton.disabled = entries.length < 2;
   compareButton.title = entries.length < 2
@@ -442,7 +600,7 @@ function renderCandidates() {
     card.className = 'studio-tray-item';
     const order = document.createElement('span');
     order.className = 'studio-item-index';
-    order.textContent = String(index + 1).padStart(2, '0');
+    order.textContent = String.fromCharCode(65 + index);
     const detail = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = INDUSTRIES.find(option => option.code === item.industry)?.label || item.industry;
@@ -450,7 +608,11 @@ function renderCandidates() {
     location.textContent = `${item.label} · ${item.radius}m`;
     const sales = document.createElement('b');
     sales.textContent = displayMoney(item.sales);
-    detail.append(title, location, sales);
+    const loadButton = createElement('button', 'studio-candidate-load-button', '불러오기');
+    loadButton.type = 'button';
+    loadButton.setAttribute('aria-label', `${item.label} 후보의 위치와 조건 불러오기`);
+    loadButton.addEventListener('click', () => loadCandidate(item));
+    detail.append(title, location, sales, loadButton);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'studio-icon-button';
@@ -472,13 +634,76 @@ function renderCandidates() {
   });
 }
 
+function loadCandidate(candidate) {
+  if (!map || !boundariesReady) {
+    showToast('지도를 준비한 뒤 다시 불러와 주세요.', 'error');
+    return;
+  }
+  const category = INDUSTRY_CATEGORIES.find(item =>
+    item.subcategories.some(subcategory => subcategory.code === candidate.industry)) ||
+    INDUSTRY_CATEGORIES.find(item => item.code === candidate.industry);
+  if (!category) {
+    showToast('저장한 업종 조건을 찾을 수 없습니다.', 'error');
+    return;
+  }
+  const position = new kakao.maps.LatLng(candidate.latitude, candidate.longitude);
+  const district = findDongAt(position);
+  if (!district) {
+    showToast('저장 위치가 현재 분석 경계 밖에 있습니다.', 'error');
+    return;
+  }
+
+  cancelLocationSearch();
+  resetAnalysis();
+  industrySelect.value = category.code;
+  updateSubcategoryOptions();
+  if (category.subcategories.length) subcategorySelect.value = candidate.industry;
+  setRadius(candidate.radius);
+  searchInput.value = '';
+  map.setLevel(4);
+  updateSelection(position, candidate.label, district.properties.adm_nm.replace(/^경기도 /, ''));
+  setNotice(`${candidate.label} 후보 조건을 불러왔습니다. 분석 결과를 갱신합니다.`, 'success');
+  handleAnalyze();
+}
+
+function renderCandidateMapMarkers(entries) {
+  candidateMapOverlays.forEach(overlay => overlay.setMap(null));
+  candidateMapOverlays = [];
+  if (!map || entries.length === 0) return;
+
+  const positions = entries.map(item => new kakao.maps.LatLng(item.latitude, item.longitude));
+  candidateMapOverlays = entries.map((item, index) => {
+    const label = String.fromCharCode(65 + index);
+    const badge = createElement('span', `comparison-map-marker comparison-map-color-${index}`, label);
+    badge.setAttribute('role', 'img');
+    badge.setAttribute('aria-label', `${label} 후보지: ${item.label}`);
+    return new kakao.maps.CustomOverlay({
+      map,
+      position: positions[index],
+      content: badge,
+      xAnchor: 0.5,
+      yAnchor: 0.5,
+      clickable: false,
+      zIndex: 14 - index,
+    });
+  });
+
+  if (positions.length === 1) {
+    map.panTo(positions[0]);
+    return;
+  }
+  const bounds = new kakao.maps.LatLngBounds();
+  positions.forEach(position => bounds.extend(position));
+  map.setBounds(bounds, 64);
+}
+
 function updateSaveButton() {
   const saveButton = document.getElementById('save-candidate');
   if (!currentAnalysis || !currentAnalysisContext) return;
   const duplicate = candidates.some(item => sameCandidatePlace(item, {
     industry: currentAnalysisContext.industry,
     radius: currentAnalysisContext.radius,
-    mock: true,
+    mock: currentAnalysis.mock,
     latitude: currentAnalysisContext.location.lat,
     longitude: currentAnalysisContext.location.lng,
   }));
@@ -493,15 +718,14 @@ function renderAnalysis(result, context) {
   currentAnalysisContext = context;
   const industryName = INDUSTRIES.find(item => item.code === context.industry)?.label || context.industry;
   document.getElementById('result-title').textContent = `${context.location.name} · ${industryName}`;
-  document.getElementById('result-context').textContent = `화면 확인용 가상 추정 · 반경 ${context.radius}m`;
-  document.getElementById('monthly-sales').textContent = formatWonToManwon(result.sales);
+  document.getElementById('annual-sales').textContent = formatAnnualSales(result.annual_sales);
   document.getElementById('competitor-count').textContent = metricText(result.competitor_count);
   document.getElementById('foot-traffic').textContent = metricText(result.foot_traffic);
-  document.getElementById('accessibility-score').textContent = metricText(result.accessibility_score);
   analysisLoading.hidden = true;
   analysisError.hidden = true;
   analysisContent.hidden = false;
   analysisResult.hidden = false;
+  loadNearbyStores(context);
   document.getElementById('generate-report').disabled = false;
   updateSaveButton();
   analysisResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -511,6 +735,7 @@ async function handleAnalyze() {
   if (!currentSelection || !boundariesReady || analysisController) return;
   const controller = new AbortController();
   analysisController = controller;
+  clearMapMarkers();
   const requestId = ++analysisRequestId;
   const context = {
     industry: selectedIndustryCode(),
@@ -530,7 +755,10 @@ async function handleAnalyze() {
       latitude: context.location.lat,
       longitude: context.location.lng,
       radius: context.radius,
-    }, { signal: controller.signal, scenario: document.getElementById('scenario').value });
+    }, {
+      signal: controller.signal,
+      apiUrl: '/api/analysis',
+    });
     if (requestId !== analysisRequestId) return;
     renderAnalysis(result, context);
   } catch (error) {
@@ -735,11 +963,26 @@ function renderComparison() {
   container.replaceChildren();
   const entries = [...candidates].sort((left, right) => right.saved_at.localeCompare(left.saved_at));
 
+  const locationSection = createElement('section', 'comparison-map-section');
+  locationSection.append(createElement('h3', '', '후보 위치'));
+  locationSection.append(createElement('div', 'comparison-map', '비교 지도를 불러오는 중입니다.'));
+  const legend = createElement('div', 'comparison-map-legend');
+  entries.forEach((item, index) => {
+    const entry = createElement('div', 'comparison-map-legend-item');
+    entry.append(
+      createElement('span', `comparison-map-badge comparison-map-color-${index}`, String.fromCharCode(65 + index)),
+      createElement('span', '', item.label),
+    );
+    legend.append(entry);
+  });
+  locationSection.append(legend);
+  container.append(locationSection);
+
   const summary = createElement('section', 'comparison-overall');
   summary.append(createElement('h3', '', '종합 평가'));
   const scored = scoreCandidates(entries);
   const cards = createElement('div', 'comparison-score-cards');
-  scored.forEach(({ item, score, dataCount }, index) => {
+  scored.forEach(({ item, score }, index) => {
     const card = createElement('article', 'comparison-score-card');
     const heading = createElement('div', 'comparison-score-place');
     heading.append(
@@ -753,7 +996,7 @@ function renderComparison() {
     const fill = document.createElement('span');
     fill.style.width = `${score ?? 0}%`;
     track.append(fill);
-    card.append(heading, value, track, createElement('small', 'comparison-data-count', `데이터 ${dataCount} / ${COMPARISON_METRICS.length}개`));
+    card.append(heading, value, track);
     cards.append(card);
   });
   summary.append(cards);
@@ -767,12 +1010,21 @@ function renderComparison() {
   headingRow.append(createElement('th', '', '비교 항목'));
   entries.forEach(item => {
     const th = document.createElement('th');
-    th.append(createElement('span', '', item.label),
-      createElement('small', '', `${INDUSTRIES.find(option => option.code === item.industry)?.label} · ${item.radius}m`));
+    th.append(createElement('span', '', item.label));
     headingRow.append(th);
   });
   thead.append(headingRow);
   const tbody = document.createElement('tbody');
+  [
+    { label: '업종', value: item => INDUSTRIES.find(option => option.code === item.industry)?.label || item.industry },
+    { label: '분석 반경', value: item => `${item.radius}m` },
+  ].forEach(condition => {
+    const row = document.createElement('tr');
+    const title = createElement('th', '', condition.label);
+    row.append(title);
+    entries.forEach(item => row.append(createElement('td', 'comparison-condition', condition.value(item))));
+    tbody.append(row);
+  });
   COMPARISON_METRICS.forEach(metric => {
     const row = document.createElement('tr');
     const title = document.createElement('th');
@@ -784,10 +1036,10 @@ function renderComparison() {
       const rawValue = item[metric.key];
       const available = Number.isFinite(rawValue) && rawValue >= 0;
       const formatted = metric.key === 'sales' ? displayMoney(rawValue) :
-        `${metricText(rawValue)}${available ? (metric.key === 'foot_traffic' ? '명' : '점') : ''}`;
+        `${metricText(rawValue)}${available ? (metric.key === 'foot_traffic' ? '명' : metric.key === 'competitor_count' ? '곳' : '') : ''}`;
       cell.append(createElement('strong', available ? '' : 'unavailable', formatted));
       const track = createElement('div', 'comparison-table-track');
-      if (available) {
+      if (available && metric.key !== 'competitor_count') {
         const fill = createElement('span', `comparison-fill comparison-color-${index}`);
         fill.style.width = `${maximum > 0 ? rawValue / maximum * 100 : 0}%`;
         track.append(fill);
@@ -801,6 +1053,38 @@ function renderComparison() {
   scroller.append(table);
   details.append(scroller);
   container.append(summary, details);
+  window.requestAnimationFrame(() => renderComparisonMap(entries));
+}
+
+function renderComparisonMap(entries) {
+  const element = document.querySelector('#comparison-content .comparison-map');
+  if (!element || !window.kakao?.maps || entries.length === 0) return;
+  element.replaceChildren();
+  comparisonMapOverlays.forEach(overlay => overlay.setMap(null));
+  comparisonMapOverlays = [];
+  const positions = entries.map(item => new kakao.maps.LatLng(item.latitude, item.longitude));
+  const center = new kakao.maps.LatLng(
+    entries.reduce((sum, item) => sum + item.latitude, 0) / entries.length,
+    entries.reduce((sum, item) => sum + item.longitude, 0) / entries.length,
+  );
+  comparisonMap = new kakao.maps.Map(element, { center, level: 5 });
+  const bounds = new kakao.maps.LatLngBounds();
+  comparisonMapOverlays = entries.map((item, index) => {
+    const badge = createElement('span', `comparison-map-marker comparison-map-color-${index}`, String.fromCharCode(65 + index));
+    badge.setAttribute('role', 'img');
+    badge.setAttribute('aria-label', `${String.fromCharCode(65 + index)} 후보지: ${item.label}`);
+    bounds.extend(positions[index]);
+    return new kakao.maps.CustomOverlay({
+      map: comparisonMap,
+      position: positions[index],
+      content: badge,
+      xAnchor: 0.5,
+      yAnchor: 0.5,
+      clickable: false,
+    });
+  });
+  if (entries.length > 1) comparisonMap.setBounds(bounds, 48);
+  window.setTimeout(() => comparisonMap?.relayout(), 0);
 }
 
 async function openReport() {
@@ -809,6 +1093,7 @@ async function openReport() {
   document.getElementById('report-content').hidden = true;
   document.getElementById('report-error').hidden = true;
   document.getElementById('report-loading').hidden = true;
+  document.getElementById('generate-report').hidden = true;
   reportDialog.showModal();
   await handleReport();
 }
@@ -821,49 +1106,36 @@ async function handleReport() {
   const reportLoading = document.getElementById('report-loading');
   const reportError = document.getElementById('report-error');
   const reportContent = document.getElementById('report-content');
+  const generateReportButton = document.getElementById('generate-report');
+  generateReportButton.hidden = true;
   reportLoading.hidden = false;
   reportError.hidden = true;
   try {
     currentReport = await generateReport(currentAnalysisContext, {
       signal: controller.signal,
-      scenario: document.getElementById('scenario').value,
+      analysis: currentAnalysis,
     });
     if (requestId !== reportRequestId) return;
     reportContent.replaceChildren();
-    [
-      ['강점', currentReport.strengths],
-      ['위험 요인', currentReport.risks],
-      ['추천 전략', currentReport.strategy],
-    ].forEach(([title, text]) => {
+    currentReport.sections.forEach(({ title, text }) => {
       const item = createElement('article', 'report-line');
-      item.append(createElement('strong', '', title), createElement('p', '', text));
+      item.append(createElement('strong', '', title));
+      text.split('\n').forEach(line => item.append(createElement('p', '', line)));
       reportContent.append(item);
     });
-    reportContent.append(createElement('small', 'report-fake-note', '실제 GPT 호출 없이 생성된 테스트 문장입니다.'));
+    reportContent.append(createElement('small', 'report-fake-note', '모델 예측과 관측 자료를 규칙에 따라 요약했습니다. 임대료와 실제 점포 매출은 포함되지 않습니다.'));
     reportContent.hidden = false;
   } catch (error) {
     if (controller.signal.aborted || requestId !== reportRequestId) return;
     document.getElementById('report-error-text').textContent = error.message || '리포트 생성에 실패했습니다.';
     reportError.hidden = false;
+    generateReportButton.hidden = false;
   } finally {
     if (requestId === reportRequestId) {
       reportLoading.hidden = true;
       reportController = null;
     }
   }
-}
-
-function setRadius(nextRadius) {
-  if (!RADII.includes(nextRadius) || nextRadius === radius) return;
-  resetAnalysis();
-  radius = nextRadius;
-  document.querySelectorAll('[data-radius]').forEach(button => {
-    const selected = Number(button.dataset.radius) === radius;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  radiusCircle?.setRadius(radius);
-  renderCandidates();
 }
 
 updateSubcategoryOptions();
@@ -922,7 +1194,6 @@ document.getElementById('reset-button').addEventListener('click', () => {
   addressElement.classList.add('empty');
   dongElement.textContent = '—';
   commercialAreaElement.textContent = '—';
-  commercialAreaIdElement.textContent = '—';
   latitudeElement.textContent = '—';
   longitudeElement.textContent = '—';
   selectedCheck.hidden = true;
@@ -999,4 +1270,19 @@ applyTheme(document.documentElement.dataset.theme);
 renderCandidates();
 setAnalyzeAvailability();
 if (storageNotice) showToast(storageNotice, 'error');
+const scrollTopButton = document.getElementById('scroll-to-top');
+const scrollableContainers = [window, document.querySelector('.studio-panel-content')].filter(Boolean);
+const updateScrollTopButton = () => {
+  const shouldShow = scrollableContainers.some(container =>
+    (container === window ? window.scrollY : container.scrollTop) > 220);
+  scrollTopButton.classList.toggle('is-visible', shouldShow);
+  scrollTopButton.setAttribute('aria-hidden', String(!shouldShow));
+  scrollTopButton.tabIndex = shouldShow ? 0 : -1;
+};
+scrollableContainers.forEach(container =>
+  container.addEventListener('scroll', updateScrollTopButton, { passive: true }));
+scrollTopButton.addEventListener('click', () => {
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  scrollableContainers.forEach(container => container.scrollTo({ top: 0, behavior }));
+});
 loadKakaoMaps();
