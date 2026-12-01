@@ -11,6 +11,12 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import Point, shape
 from shapely.ops import unary_union
+from gemini_consultant import (
+    ConsultantError,
+    load_gemini_api_key,
+    public_config_source,
+    request_consultation,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 TRAINING = ROOT / "data/processed/training"
@@ -20,6 +26,7 @@ MONTHS_PER_YEAR = 12
 MAX_DISTANCE_M = 1000
 ANALYSIS_RADII_M = {300, 500, 1000}
 EARTH_RADIUS_M = 6371008.8
+MAX_CHAT_REQUEST_BYTES = 256 * 1024
 ANNUAL_TARGET = "점포당_연매출_참고값"
 AGE_GROUP_COLUMNS = {
     "10대": "행정동_10대_시간대평균_유동인구",
@@ -207,7 +214,9 @@ class Predictor:
 class Handler(SimpleHTTPRequestHandler):
     web_paths = {
         "/", "/index.html", "/styles.css", "/config.js", "/app.js",
-        "/analysis-model.mjs", "/geo-boundary.mjs",
+        "/analysis-model.mjs", "/chatbot-model.mjs", "/geo-boundary.mjs",
+        "/nearby-store-model.mjs",
+        "/assets/guide-location.svg", "/assets/guide-map.svg",
         "/data/geojson/anyang-si.geojson", "/data/geojson/anyang-commercial-areas.geojson",
     }
 
@@ -225,6 +234,18 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         request = urlsplit(self.path)
+        if request.path == "/config.js":
+            source = public_config_source(Path(self.directory) / "config.js")
+            if source is not None:
+                body = source.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
         if request.path != "/api/analysis":
             return super().do_GET()
 
@@ -250,6 +271,60 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_json(self, status, result):
+        body = json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _is_local_origin(self):
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True
+        try:
+            parsed = urlsplit(origin)
+            return (
+                parsed.scheme == "http"
+                and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+                and parsed.port == self.server.server_port
+            )
+        except ValueError:
+            return False
+
+    def do_POST(self):
+        if urlsplit(self.path).path != "/api/chat":
+            self.send_error(404)
+            return
+        if not self._is_local_origin():
+            self._send_json(403, {"error": "이 상담 API는 로컬 웹 앱에서만 사용할 수 있습니다."})
+            return
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(400, {"error": "상담 요청 크기를 확인해 주세요."})
+            return
+        if content_length <= 0:
+            self._send_json(400, {"error": "상담 내용을 입력해 주세요."})
+            return
+        if content_length > MAX_CHAT_REQUEST_BYTES:
+            self._send_json(413, {"error": "상담 내용이 너무 깁니다. 메시지를 나누어 보내 주세요."})
+            return
+        try:
+            payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(400, {"error": "상담 요청 형식이 올바르지 않습니다."})
+            return
+        try:
+            api_key = load_gemini_api_key(Path(self.directory) / "config.js")
+            result = request_consultation(payload, api_key)
+        except ConsultantError as error:
+            self._send_json(error.status_code, {"error": str(error)})
+            return
+        self._send_json(200, result)
 
 
 def main():

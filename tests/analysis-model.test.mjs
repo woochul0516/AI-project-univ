@@ -16,6 +16,8 @@ function candidate(id, overrides = {}) {
     sales: 28000000,
     foot_traffic: 1200,
     accessibility_score: 82,
+    competitor_count: 7,
+    competitor_count_source: 'kakao_places',
     mock: true,
     saved_at: `2026-11-18T00:00:0${id}.000Z`,
     ...overrides,
@@ -35,7 +37,7 @@ test('창업 업종 대분류와 세부 업종을 분석 코드로 지원한다'
     category.label,
     category.subcategories.map(subcategory => subcategory.label),
   ]), [
-    ['한식', ['백반•가정식', '국밥•탕', '고기•구이', '족발•보쌈', '분식']],
+    ['한식', ['백반•가정식', '국밥•탕', '고기•구이', '족발•보쌈']],
     ['일식', ['초밥', '돈까스', '라멘•우동']],
     ['중식', ['짜장•짬뽕', '마라탕']],
     ['치킨', []],
@@ -48,7 +50,7 @@ test('창업 업종 대분류와 세부 업종을 분석 코드로 지원한다'
   const results = await Promise.all(industryCodes.map(industry => analyzeLocation({
     industry, latitude: 37.39, longitude: 126.95, radius: 500,
   })));
-  assert.equal(results.length, 13);
+  assert.equal(results.length, 12);
   assert.ok(results.every(result => result.mock && result.radius === 500));
   assert.equal(INDUSTRIES.find(industry => industry.code === 'japanese-sushi')?.label, '일식 · 초밥');
 
@@ -99,6 +101,18 @@ test('비교 후보를 localStorage 형식으로 읽고 쓰며 손상 데이터�
   assert.throws(() => readCandidates(null), /저장 공간/);
 });
 
+test('이전 저장 후보의 참고 점포 수를 실시간 검색 결과로 오인하지 않도록 한다', () => {
+  const storage = memoryStorage();
+  const oldCandidate = candidate('1', {
+    competitor_count: 23,
+    competitor_count_source: undefined,
+  });
+  storage.setItem(STORAGE_KEY, JSON.stringify([oldCandidate]));
+  const [migrated] = readCandidates(storage);
+  assert.equal(migrated.competitor_count, null);
+  assert.equal(migrated.competitor_count_source, 'legacy');
+});
+
 test('가상 분석 응답의 금액 변환과 API 오류 시나리오를 검증한다', async () => {
   const result = await analyzeLocation({
     industry: 'cafe', latitude: 37.39, longitude: 126.95, radius: 500,
@@ -130,6 +144,31 @@ test('리포트 생성 실패는 기본 분석 결과와 분리된 오류다', a
   assert.equal(report.mock, true);
   assert.ok(report.strengths);
   await assert.rejects(generateReport(context, { scenario: 'report_error' }), /리포트 생성 오류/);
+});
+
+test('리포트는 실시간 동종 점포 수와 검색 출처를 구분해 표시한다', async () => {
+  const report = await generateReport({
+    location: { lat: 37.39, lng: 126.95, name: '범계역 일대' },
+    industry: 'korean-home-meal',
+    radius: 500,
+  }, {
+    analysis: {
+      mock: false,
+      annual_sales: 28000000,
+      competitor_count: 17,
+      competitor_count_source: 'kakao_places',
+      peer_benchmark: {
+        year: 2024,
+        sample_count: 10,
+        annual_sales_percentile: 50,
+        competitor_count_percentile: 40,
+        foot_traffic_percentile: 60,
+      },
+    },
+  });
+
+  assert.match(report.sections[1].text, /카카오맵 키워드 검색 결과: 반경 500m 내 17곳/);
+  assert.match(report.sections[1].text, /관측 상권의 500m 동종 점포 수/);
 });
 
 test('느린 분석은 취소할 수 있다', async () => {

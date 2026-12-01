@@ -70,12 +70,9 @@ const INDUSTRY_FACTORS = Object.freeze({
   korean: 1.21,
   snack: 0.79,
 });
-const SCORE_METRICS = Object.freeze([
+const METRICS = Object.freeze([
   { key: 'sales', label: '예상 연매출', unit: '원' },
   { key: 'foot_traffic', label: '시간대 평균 유동인구', unit: '명' },
-]);
-const METRICS = Object.freeze([
-  ...SCORE_METRICS,
   { key: 'competitor_count', label: '동종 점포 수', unit: '곳' },
 ]);
 
@@ -294,10 +291,15 @@ export async function generateReport({ location, industry, radius }, {
     }
     const industryName = INDUSTRIES.find(item => item.code === industry)?.label || industry;
     const summary = `${location.name}의 ${industryName} 예상 연매출 참고값은 ${displayMoney(analysis.annual_sales)}입니다.`;
+    const nearbyCompetitorCount = analysis.competitor_count_source === 'kakao_places' &&
+      Number.isFinite(analysis.competitor_count)
+      ? `카카오맵 키워드 검색 결과: 반경 ${radius}m 내 ${analysis.competitor_count.toLocaleString('ko-KR')}곳 (실제 전체 점포 수와 차이가 날 수 있습니다).`
+      : '카카오맵 키워드 검색 결과를 확인할 수 없습니다.';
     const comparison = [
       `${benchmark.year}년 ${industryName} 관측 상권 ${benchmark.sample_count}곳 기준. 매출 예측값을 관측된 점포당 연매출 참고값 분포와 비교했습니다.`,
       formatPercentile('연매출 예측값', benchmark.annual_sales_percentile),
-      formatPercentile(`${radius}m 동종 점포 수`, benchmark.competitor_count_percentile),
+      nearbyCompetitorCount,
+      formatPercentile(`관측 상권의 ${radius}m 동종 점포 수`, benchmark.competitor_count_percentile),
       formatPercentile('행정동 시간대 평균 유동인구', benchmark.foot_traffic_percentile),
     ].join('\n');
     const ageProfile = analysis.age_profile;
@@ -392,6 +394,8 @@ function isCandidate(value) {
       metric === null || (typeof metric === 'number' && Number.isFinite(metric) && metric >= 0)) &&
     (value.competitor_count === undefined || value.competitor_count === null ||
       (typeof value.competitor_count === 'number' && Number.isFinite(value.competitor_count) && value.competitor_count >= 0)) &&
+    (value.competitor_count_source === undefined ||
+      ['kakao_places', 'unavailable', 'legacy'].includes(value.competitor_count_source)) &&
     typeof value.saved_at === 'string';
 }
 
@@ -408,7 +412,9 @@ export function readCandidates(storage) {
   if (!Array.isArray(parsed) || !parsed.every(isCandidate)) {
     throw new Error('저장된 비교 목록의 형식이 올바르지 않습니다.');
   }
-  return parsed;
+  return parsed.map(candidate => candidate.competitor_count_source === undefined
+    ? { ...candidate, competitor_count: null, competitor_count_source: 'legacy' }
+    : candidate);
 }
 
 export function writeCandidates(storage, candidates) {
@@ -442,29 +448,11 @@ export function createCandidate(result, context) {
     sales: result.annual_sales ?? result.sales,
     foot_traffic: result.foot_traffic,
     competitor_count: result.competitor_count,
+    competitor_count_source: result.competitor_count_source || 'unavailable',
     accessibility_score: result.accessibility_score,
     mock: result.mock,
     saved_at: new Date().toISOString(),
   };
-}
-
-export function scoreCandidates(candidates) {
-  const maxima = Object.fromEntries(SCORE_METRICS.map(({ key }) => [
-    key,
-    Math.max(0, ...candidates.map(item => item[key] ?? 0)),
-  ]));
-  return candidates.map(item => {
-    const scores = SCORE_METRICS.map(({ key }) => {
-      const value = item[key];
-      return Number.isFinite(value) && value >= 0 ?
-        (maxima[key] ? value / maxima[key] * 100 : 0) : null;
-    }).filter(value => value !== null);
-    return {
-      item,
-      score: scores.length ? Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length) : null,
-      dataCount: scores.length,
-    };
-  });
 }
 
 export const COMPARISON_METRICS = METRICS;

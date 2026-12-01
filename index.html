@@ -21,7 +21,7 @@
       })();
     </script>
     <title>밀당 | 창업 입지 분석</title>
-    <link rel="stylesheet" href="styles.css?v=centered-desktop-dialogs-1" />
+    <link rel="stylesheet" href="styles.css?v=guide-report-chat-1" />
   </head>
   <body>
     <div class="studio-shell">
@@ -147,7 +147,7 @@
                   <button id="save-candidate" class="outline-save" type="button">＋ 비교 목록에 추가</button>
                 </div>
                 <div class="metrics-grid">
-                  <article class="metric-card"><span>동종 점포 수</span><strong id="competitor-count">자료 없음</strong><small>선택한 분석 반경 기준</small></article>
+                  <article class="metric-card"><span>동종 점포 수</span><strong id="competitor-count">자료 없음</strong><small>선택 반경 내 카카오맵 검색 결과 · 전체 점포 수와 다를 수 있음</small></article>
                   <article class="metric-card"><span>시간대 평균 유동인구</span><strong id="foot-traffic">자료 없음</strong><small>관측 행정동 기준</small></article>
                 </div>
                 <section class="nearby-stores" aria-labelledby="nearby-stores-title">
@@ -198,6 +198,25 @@
           <div id="report-error" class="inline-error" role="alert" hidden><div><strong>리포트를 생성하지 못했습니다.</strong><p id="report-error-text"></p></div></div>
           <div id="report-content" class="report-content" hidden></div>
           <button id="generate-report" class="primary-button" type="button" hidden>다시 시도</button>
+          <button id="open-consultation" class="primary-button consultation-open-button" type="button" aria-expanded="false" aria-controls="consultation-panel" hidden><span id="consultation-button-label">챗봇과 상담하기</span> <span aria-hidden="true">→</span></button>
+          <section id="consultation-panel" class="consultation-panel" aria-labelledby="consultation-title" hidden>
+            <div class="consultation-heading">
+              <h3 id="consultation-title">AI 맞춤형 창업 컨설팅</h3>
+              <p>창업 아이템, 목표 고객층, 예산(선택), 운영 계획을 알려주시면 리포트 결과와 함께 검토합니다.</p>
+            </div>
+            <p class="consultation-privacy">상담을 위해 입지 분석 리포트와 입력한 대화가 Google Gemini API로 전송됩니다. 이름·연락처 등 민감한 개인정보는 입력하지 마세요.</p>
+            <div id="consultation-messages" class="consultation-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+            <div id="consultation-loading" class="consultation-loading" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span> 상담 답변을 작성하고 있어요.</div>
+            <div id="consultation-error" class="consultation-error" role="alert" hidden></div>
+            <form id="consultation-form" class="consultation-form">
+              <label for="consultation-input">창업 계획 또는 질문</label>
+              <textarea id="consultation-input" name="message" rows="3" maxlength="2000" placeholder="예: 1인 가구를 위한 국밥집을 생각 중이에요. 저녁 포장 판매를 함께 운영하고 싶습니다." required></textarea>
+              <div class="consultation-form-footer">
+                <small>예산은 알고 있는 경우에만 적어 주세요. Enter로 전송, Shift+Enter로 줄바꿈합니다.</small>
+                <button id="consultation-send" class="primary-button" type="submit">상담 보내기</button>
+              </div>
+            </form>
+          </section>
         </section>
       </dialog>
 
@@ -216,8 +235,19 @@
             <figure><img src="assets/guide-map.svg" alt="안양시 지도에서 선택한 후보 위치와 주변 상권을 확인하는 안내 그림"><figcaption>지도에는 행정동 경계와 상권 경계가 표시됩니다.</figcaption></figure>
           </article>
           <article class="guide-step">
-            <div class="guide-step-copy"><span class="guide-step-number">03</span><div><h3>입지 분석 결과를 확인하세요</h3><p>예상 연매출 참고값, 동종 점포 수, 유동인구, 가까운 점포를 확인하고 상세 리포트를 열어보세요.</p></div></div>
-            <div class="guide-result-preview" role="img" aria-label="예상 연매출과 주변 지표가 표시되는 결과 카드 예시"><span>ANNUAL SALES ESTIMATE</span><strong>입지 분석 결과</strong><div><b>예상 연매출</b><em>모델 참고값</em></div><div class="guide-preview-value">자료 기반 추정치</div><div class="guide-preview-metrics"><span>동종 점포 수</span><span>시간대 평균 유동인구</span></div></div>
+            <div class="guide-step-copy"><span class="guide-step-number">03</span><div><h3>분석 리포트와 AI 상담을 활용하세요</h3><p>입지 분석 리포트에서 매출 참고값, 동종 상권 비교, 유동인구와 현장 확인 제안을 살펴보세요. 리포트를 바탕으로 AI 창업 컨설턴트에게 추가 질문도 할 수 있어요.</p></div></div>
+            <div class="guide-ai-preview" role="img" aria-label="입지 분석 리포트 주요 항목과 AI 창업 컨설턴트 상담 예시">
+              <div class="guide-report-card">
+                <span>LOCATION REPORT</span>
+                <strong>입지 분석 리포트</strong>
+                <div class="guide-report-sections"><span>매출 참고 추정</span><span>동종 상권 비교</span><span>유동인구·메뉴 아이디어</span><span>현장 확인 제안</span></div>
+              </div>
+              <div class="guide-chat-card">
+                <div><span class="guide-chat-badge">AI</span><strong>AI 창업 컨설턴트</strong></div>
+                <p>리포트를 근거로 창업 질문에 답해드려요.</p>
+                <small>예: “이 상권에서 1인 메뉴를 내면 무엇을 확인해야 할까요?”</small>
+              </div>
+            </div>
           </article>
           <article class="guide-step guide-step-last">
             <div class="guide-step-copy"><span class="guide-step-number">04</span><div><h3>후보를 저장하고 나란히 비교하세요</h3><p>결과 카드의 ‘비교 목록에 추가’를 눌러 후보를 최대 3개까지 담을 수 있습니다. 지도에서 다른 위치를 분석한 뒤 ‘비교하기’를 눌러 지표를 살펴보세요.</p></div></div>
@@ -229,6 +259,6 @@
       <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     </div>
     <script src="config.js"></script>
-    <script type="module" src="app.js?v=first-visit-guide-1"></script>
+    <script type="module" src="app.js?v=live-competitor-count-1"></script>
   </body>
 </html>
