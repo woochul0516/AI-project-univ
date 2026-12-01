@@ -77,11 +77,13 @@ AI-project-univ/
 ```js
 window.APP_CONFIG = {
   kakaoMapAppKey: '발급받은 JavaScript 키',
+  webAppOrigin: 'http://your-domain.example',
   geminiApiKey: 'Google AI Studio API 키',
 };
 ```
 
 그다음 프로젝트 루트에서 의존성을 설치하고 서버를 실행합니다.
+`webAppOrigin`에는 운영 페이지의 정확한 출처(예: `https://your-domain.example`)를 설정하세요. 이 값은 서버의 상담 API 요청 출처 검사에만 사용되며 브라우저에 전달되지 않습니다.
 
 ```bash
 python -m pip install -r ai/requirements-training.txt

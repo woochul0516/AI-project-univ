@@ -77,6 +77,14 @@ def public_config_source(config_path):
     return f"window.APP_CONFIG = {json.dumps(public_config, ensure_ascii=False)};\n"
 
 
+def load_web_app_origin(config_path):
+    path = Path(config_path)
+    if not path.is_file():
+        return None
+    origin = _config_properties(path.read_text(encoding="utf-8")).get("webAppOrigin", "").strip()
+    return origin or None
+
+
 def load_gemini_api_key(config_path):
     path = Path(config_path)
     if not path.is_file():

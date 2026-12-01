@@ -13,6 +13,7 @@ from gemini_consultant import (  # noqa: E402
     FALLBACK_GEMINI_URL,
     GEMINI_URL,
     load_gemini_api_key,
+    load_web_app_origin,
     public_config_source,
     request_consultation,
 )
@@ -68,6 +69,7 @@ class GeminiConsultantTests(unittest.TestCase):
             config.write_text(
                 "window.APP_CONFIG = {\n"
                 "  kakaoMapAppKey: 'public-map-key',\n"
+                "  webAppOrigin: 'http://room404.iptime.org',\n"
                 "  geminiApiKey: 'private-test-key',\n"
                 "};\n",
                 encoding="utf-8",
@@ -78,6 +80,8 @@ class GeminiConsultantTests(unittest.TestCase):
             self.assertEqual(load_gemini_api_key(config), "private-test-key")
             self.assertIn("public-map-key", public_source)
             self.assertNotIn("geminiApiKey", public_source)
+            self.assertNotIn("webAppOrigin", public_source)
+            self.assertEqual(load_web_app_origin(config), "http://room404.iptime.org")
             self.assertNotIn("private-test-key", public_source)
 
     def test_request_uses_report_context_and_extracts_gemini_reply(self):

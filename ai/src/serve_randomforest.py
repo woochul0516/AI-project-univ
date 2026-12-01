@@ -14,6 +14,7 @@ from shapely.ops import unary_union
 from gemini_consultant import (
     ConsultantError,
     load_gemini_api_key,
+    load_web_app_origin,
     public_config_source,
     request_consultation,
 )
@@ -67,6 +68,46 @@ def percentile_rank(values, value):
     below = np.count_nonzero(valid < value)
     equal = np.count_nonzero(valid == value)
     return int(round((below + equal / 2) / len(valid) * 100))
+
+
+def _origin_parts(origin):
+    if not isinstance(origin, str) or not origin:
+        return None
+    try:
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            return None
+        port = parsed.port
+    except ValueError:
+        return None
+    if port is None:
+        port = 80 if parsed.scheme == "http" else 443
+    return parsed.scheme, parsed.hostname.rstrip(".").lower(), port
+
+
+def is_allowed_origin(origin, server_port, web_app_origin=None):
+    if origin is None:
+        return True
+    requested_origin = _origin_parts(origin)
+    if requested_origin is None:
+        return False
+    configured_origin = _origin_parts(web_app_origin)
+    if configured_origin is not None and requested_origin == configured_origin:
+        return True
+    scheme, hostname, port = requested_origin
+    return (
+        scheme == "http"
+        and hostname in {"localhost", "127.0.0.1", "::1"}
+        and port == server_port
+    )
 
 
 class Predictor:
@@ -281,26 +322,19 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _is_local_origin(self):
-        origin = self.headers.get("Origin")
-        if origin is None:
-            return True
-        try:
-            parsed = urlsplit(origin)
-            return (
-                parsed.scheme == "http"
-                and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
-                and parsed.port == self.server.server_port
-            )
-        except ValueError:
-            return False
+    def _is_allowed_origin(self):
+        return is_allowed_origin(
+            self.headers.get("Origin"),
+            self.server.server_port,
+            load_web_app_origin(Path(self.directory) / "config.js"),
+        )
 
     def do_POST(self):
         if urlsplit(self.path).path != "/api/chat":
             self.send_error(404)
             return
-        if not self._is_local_origin():
-            self._send_json(403, {"error": "이 상담 API는 로컬 웹 앱에서만 사용할 수 있습니다."})
+        if not self._is_allowed_origin():
+            self._send_json(403, {"error": "허용된 웹 앱 주소에서만 상담 API를 사용할 수 있습니다."})
             return
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
