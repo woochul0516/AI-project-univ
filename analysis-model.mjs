@@ -417,8 +417,7 @@ export function writeCandidates(storage, candidates) {
 }
 
 export function filterCandidates(candidates, filters) {
-  return candidates.filter(item => sameScenario(item, filters))
-    .sort((left, right) => right.saved_at.localeCompare(left.saved_at));
+  return candidates.filter(item => sameScenario(item, filters));
 }
 
 export function addCandidate(candidates, candidate) {

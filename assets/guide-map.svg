@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 320" role="img">
+  <rect width="920" height="320" rx="18" fill="#202923"/>
+  <path d="M0 70h920M0 142h920M0 240h920M95 0v320M235 0v320M408 0v320M590 0v320M775 0v320" stroke="#343d34" stroke-width="13"/><path d="M0 104h920M0 194h920M165 0v320M330 0v320M500 0v320M688 0v320M850 0v320" stroke="#4b5643" stroke-width="3"/>
+  <path d="M112 72l84-55 119 21 23 70-44 57 22 69-61 58-96-21-59-61 18-71zM354 42l118-28 68 49-16 64 61 49-30 104-91 42-89-47 16-76-47-56zM588 77l110-48 99 42-12 76 66 49-34 86-119 27-76-58 14-87-68-36z" fill="#315b9c" fill-opacity=".2" stroke="#3d76ff" stroke-width="4"/>
+  <path d="M10 286l223-93 190 49 186-135 301 64M45 20l169 122 154-75 168 190 222-226" fill="none" stroke="#b17a3e" stroke-width="7" opacity=".8"/>
+  <circle cx="468" cy="165" r="25" fill="#fff"/><circle cx="468" cy="165" r="18" fill="#245bff"/><text x="463" y="171" fill="#fff" font-family="sans-serif" font-size="16" font-weight="700">1</text>
+  <circle cx="345" cy="218" r="8" fill="#56c7a5" stroke="#fff" stroke-width="3"/><circle cx="590" cy="124" r="8" fill="#56c7a5" stroke="#fff" stroke-width="3"/><circle cx="655" cy="236" r="8" fill="#56c7a5" stroke="#fff" stroke-width="3"/>
+  <rect x="23" y="18" width="226" height="48" rx="10" fill="#111b2b" fill-opacity=".94" stroke="#3b4c69"/><text x="42" y="39" fill="#a9bbd7" font-family="sans-serif" font-size="10" letter-spacing="2">SELECTED LOCATION</text><text x="42" y="56" fill="#f1f5fb" font-family="sans-serif" font-size="13" font-weight="700">안양시 · 선택한 후보지</text>
+  <rect x="671" y="18" width="225" height="48" rx="10" fill="#111b2b" fill-opacity=".94" stroke="#3b4c69"/><path d="M690 37h20" stroke="#3d76ff" stroke-width="3"/><text x="717" y="41" fill="#dce5f2" font-family="sans-serif" font-size="12">행정동 경계</text><path d="M690 54h20" stroke="#a566e8" stroke-width="3"/><text x="717" y="58" fill="#dce5f2" font-family="sans-serif" font-size="12">상권 경계</text>
+</svg>

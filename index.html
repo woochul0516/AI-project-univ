@@ -21,7 +21,7 @@
       })();
     </script>
     <title>밀당 | 창업 입지 분석</title>
-    <link rel="stylesheet" href="styles.css?v=remove-unused-ui-styles-8" />
+    <link rel="stylesheet" href="styles.css?v=centered-desktop-dialogs-1" />
   </head>
   <body>
     <div class="studio-shell">
@@ -32,6 +32,7 @@
         </a>
         <div class="studio-product"><span aria-hidden="true"></span> 창업 컨설턴트</div>
         <div class="studio-region">안양시 · 위치 탐색</div>
+        <button id="open-guide" class="guide-button" type="button" aria-haspopup="dialog" aria-controls="guide-dialog"><span aria-hidden="true">?</span> 사용 설명서</button>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="다크 모드로 전환" title="다크 모드로 전환">
           <span id="theme-icon" class="theme-toggle-icon" aria-hidden="true">☾</span>
           <span id="theme-label" class="theme-toggle-label">다크 모드</span>
@@ -154,7 +155,6 @@
                   <p><span id="nearby-store-radius">카카오맵 점포 검색</span><br>지도 파란 마커는 아래 카카오맵 점포와 같은 위치입니다.</p>
                   <div id="nearby-store-list" aria-live="polite"><p class="nearby-store-status">분석 후 주변 점포를 불러옵니다.</p></div>
                 </section>
-                <p class="result-disclaimer">가까운 동일 업종 관측 상권 대표점의 특성을 바탕으로 한 점포당 연매출 추정 참고값입니다. 실제 매출이나 창업 성과를 보장하지 않습니다.</p>
                 <button id="open-report" class="report-link" type="button">입지 분석 리포트 보기 <span aria-hidden="true">→</span></button>
               </div>
             </section>
@@ -166,6 +166,7 @@
             </button>
             <button id="reset-button" class="reset-button" type="button">조건 초기화</button>
           </div>
+          <button id="scroll-to-top" class="scroll-top-button" type="button" aria-label="맨 위로 이동" title="맨 위로 이동" aria-hidden="true" tabindex="-1">↑</button>
         </aside>
 
         <p class="studio-map-hint">행정동 경계 안에서 위치를 선택할 수 있습니다. 상권 경계와 상권명을 함께 표시합니다.</p>
@@ -180,12 +181,11 @@
       </main>
 
       <dialog id="comparison-dialog" class="studio-drawer" aria-label="후보지 지표 비교">
+        <button class="dialog-close comparison-close" type="button" data-close-dialog="comparison-dialog" aria-label="비교 닫기">×</button>
         <div class="studio-drawer-head">
           <div><span class="studio-eyebrow">SIDE BY SIDE</span><h2>가능성을 비교하세요.</h2><p id="comparison-subtitle"></p></div>
-          <button class="dialog-close" type="button" data-close-dialog="comparison-dialog" aria-label="비교 닫기">×</button>
         </div>
         <div id="comparison-content"></div>
-        <p class="studio-drawer-note">종합 점수는 예상 연매출과 시간대 평균 유동인구를 동일 비중으로 계산합니다. 동종 점포 수는 많고 적음만으로 우열을 정하기 어려워 참고 지표로 별도 표시합니다.</p>
       </dialog>
 
       <dialog id="report-dialog" class="studio-drawer studio-report-drawer" aria-label="창업 전략 리포트">
@@ -201,10 +201,34 @@
         </section>
       </dialog>
 
+      <dialog id="guide-dialog" class="studio-drawer guide-dialog" aria-labelledby="guide-title">
+        <div class="guide-heading">
+          <div><span class="studio-eyebrow">HOW TO USE · 밀당 사용 설명서</span><h2 id="guide-title">후보지를 찾고 비교하는 방법</h2><p>안양시에서 음식점 입지를 살펴보는 기본 순서예요.</p></div>
+          <button class="dialog-close" type="button" data-close-dialog="guide-dialog" aria-label="사용 설명서 닫기">×</button>
+        </div>
+        <div class="guide-steps">
+          <article class="guide-step">
+            <div class="guide-step-copy"><span class="guide-step-number">01</span><div><h3>업종과 분석 반경을 고르세요</h3><p>창업할 업종과 세부 업종을 선택하고, 주변 상권을 살펴볼 반경을 정합니다. 반경이 넓을수록 더 넓은 범위의 점포·유동인구 자료를 참고합니다.</p></div></div>
+            <figure><img src="assets/guide-location.svg" alt="업종과 반경을 선택하고 지도에서 위치를 고르는 화면 안내 그림"><figcaption>업종과 반경을 정한 뒤 지도에서 후보 위치를 클릭하세요.</figcaption></figure>
+          </article>
+          <article class="guide-step">
+            <div class="guide-step-copy"><span class="guide-step-number">02</span><div><h3>주소를 검색하거나 지도에서 위치를 찍으세요</h3><p>안양시 안의 행정동 경계에서 위치를 선택할 수 있습니다. 장소명·역명·주소를 검색한 뒤 결과를 선택해도 됩니다.</p></div></div>
+            <figure><img src="assets/guide-map.svg" alt="안양시 지도에서 선택한 후보 위치와 주변 상권을 확인하는 안내 그림"><figcaption>지도에는 행정동 경계와 상권 경계가 표시됩니다.</figcaption></figure>
+          </article>
+          <article class="guide-step">
+            <div class="guide-step-copy"><span class="guide-step-number">03</span><div><h3>입지 분석 결과를 확인하세요</h3><p>예상 연매출 참고값, 동종 점포 수, 유동인구, 가까운 점포를 확인하고 상세 리포트를 열어보세요.</p></div></div>
+            <div class="guide-result-preview" role="img" aria-label="예상 연매출과 주변 지표가 표시되는 결과 카드 예시"><span>ANNUAL SALES ESTIMATE</span><strong>입지 분석 결과</strong><div><b>예상 연매출</b><em>모델 참고값</em></div><div class="guide-preview-value">자료 기반 추정치</div><div class="guide-preview-metrics"><span>동종 점포 수</span><span>시간대 평균 유동인구</span></div></div>
+          </article>
+          <article class="guide-step guide-step-last">
+            <div class="guide-step-copy"><span class="guide-step-number">04</span><div><h3>후보를 저장하고 나란히 비교하세요</h3><p>결과 카드의 ‘비교 목록에 추가’를 눌러 후보를 최대 3개까지 담을 수 있습니다. 지도에서 다른 위치를 분석한 뒤 ‘비교하기’를 눌러 지표를 살펴보세요.</p></div></div>
+            <div class="guide-compare-preview" role="img" aria-label="후보지를 비교 목록에 담고 비교하는 예시"><span>COMPARE</span><b>비교 목록 <small>2개</small></b><div><i>후보 A</i><i>후보 B</i><button type="button" tabindex="-1">비교하기 →</button></div></div>
+          </article>
+        </div>
+      </dialog>
+
       <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-      <button id="scroll-to-top" class="scroll-top-button" type="button" aria-label="맨 위로 이동" title="맨 위로 이동" aria-hidden="true" tabindex="-1">↑</button>
     </div>
     <script src="config.js"></script>
-    <script type="module" src="app.js?v=remove-dev-scroll-top-14"></script>
+    <script type="module" src="app.js?v=first-visit-guide-1"></script>
   </body>
 </html>
