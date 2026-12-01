@@ -296,7 +296,7 @@ def request_consultation(payload, api_key, opener=None):
                 ):
                     time.sleep(_retry_delay(attempt))
                     continue
-                if error.code == 503 and model_index == 0:
+                if error.code in (429, 503) and model_index == 0:
                     break
                 if error.code == 402:
                     raise ConsultantError(

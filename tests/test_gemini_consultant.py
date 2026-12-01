@@ -281,12 +281,39 @@ class GeminiConsultantTests(unittest.TestCase):
         self.assertEqual(attempts, 2)
         self.assertEqual(result["reply"], "다시 연결해 생성한 상담입니다.")
 
-    def test_persistent_rate_limit_stops_after_one_retry(self):
-        attempts = 0
+    def test_primary_rate_limit_retries_then_fallback_succeeds(self):
+        request_urls = []
 
-        def rate_limited_request(*_args, **_kwargs):
+        def rate_limit_primary_then_fallback(request, **_kwargs):
+            request_urls.append(request.full_url)
+            if request.full_url == GEMINI_URL:
+                raise HTTPError("https://example.invalid", 429, "Rate limited", None, None)
+            return FakeResponse({
+                "candidates": [{
+                    "content": {"parts": [{"text": "Lite 모델로 이어간 상담입니다."}]},
+                }],
+            })
+
+        with patch("gemini_consultant.time.sleep"), patch(
+            "gemini_consultant.random.uniform", return_value=0,
+        ):
+            result = request_consultation(
+                consultation_payload(),
+                "test-gemini-api-key",
+                opener=rate_limit_primary_then_fallback,
+            )
+
+        self.assertEqual(request_urls, [GEMINI_URL] * 2 + [FALLBACK_GEMINI_URL])
+        self.assertEqual(result["reply"], "Lite 모델로 이어간 상담입니다.")
+
+    def test_persistent_rate_limit_stops_after_fallback(self):
+        attempts = 0
+        request_urls = []
+
+        def rate_limited_request(request, **_kwargs):
             nonlocal attempts
             attempts += 1
+            request_urls.append(request.full_url)
             raise HTTPError("https://example.invalid", 429, "Rate limited", None, None)
 
         with patch("gemini_consultant.time.sleep") as sleep, patch(
@@ -298,7 +325,8 @@ class GeminiConsultantTests(unittest.TestCase):
                 opener=rate_limited_request,
             )
 
-        self.assertEqual(attempts, 2)
+        self.assertEqual(attempts, 3)
+        self.assertEqual(request_urls, [GEMINI_URL] * 2 + [FALLBACK_GEMINI_URL])
         self.assertEqual([call.args[0] for call in sleep.call_args_list], [1])
         self.assertEqual(error.exception.status_code, 503)
         self.assertIn("요청 한도에 도달했습니다", str(error.exception))
