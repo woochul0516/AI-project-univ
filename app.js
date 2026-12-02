@@ -3,7 +3,7 @@ import {
   addCandidate, analyzeLocation, createCandidate, displayMoney,
   formatAnnualSales, generateReport, metricText, readCandidates,
   sameCandidatePlace, writeCandidates,
-} from './analysis-model.mjs?v=live-competitor-count-1';
+} from './analysis-model.mjs?v=admin-dong-foot-traffic-1';
 import { collectNearbyPlaces } from './nearby-store-model.mjs?v=live-competitor-count-1';
 import { askConsultant } from './chatbot-model.mjs?v=gemini-consultation-1';
 import {

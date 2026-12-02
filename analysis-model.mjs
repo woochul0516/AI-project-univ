@@ -72,7 +72,7 @@ const INDUSTRY_FACTORS = Object.freeze({
 });
 const METRICS = Object.freeze([
   { key: 'sales', label: '예상 연매출', unit: '원' },
-  { key: 'foot_traffic', label: '시간대 평균 유동인구', unit: '명' },
+  { key: 'foot_traffic', label: '행정동 평균 유동인구', unit: '명' },
   { key: 'competitor_count', label: '동종 점포 수', unit: '곳' },
 ]);
 
@@ -300,7 +300,7 @@ export async function generateReport({ location, industry, radius }, {
       formatPercentile('연매출 예측값', benchmark.annual_sales_percentile),
       nearbyCompetitorCount,
       formatPercentile(`관측 상권의 ${radius}m 동종 점포 수`, benchmark.competitor_count_percentile),
-      formatPercentile('행정동 시간대 평균 유동인구', benchmark.foot_traffic_percentile),
+      formatPercentile('행정동 평균 유동인구', benchmark.foot_traffic_percentile),
     ].join('\n');
     const ageProfile = analysis.age_profile;
     const ageGroupSection = ageProfile
