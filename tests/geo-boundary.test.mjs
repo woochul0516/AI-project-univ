@@ -4,6 +4,7 @@ import {
   featureContainsPoint,
   filterCandidatesWithinBoundary,
   findFeatureAtPoint,
+  getBoundarySearchCenter,
 } from '../geo-boundary.mjs';
 
 const polygon = coordinates => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates } });
@@ -52,4 +53,10 @@ test('검색 후보에서 행정 경계 밖 위치를 제외한다', () => {
     filterCandidatesWithinBoundary(candidates, [feature]),
     [candidates[0], candidates[2]],
   );
+});
+
+test('검색 중심을 지도 시점이 아닌 경계 데이터 범위에서 계산한다', () => {
+  const feature = polygon([outerRing]);
+  assert.deepEqual(getBoundarySearchCenter([feature]), { lat: 2, lng: 2 });
+  assert.throws(() => getBoundarySearchCenter([]), /유효한 좌표/);
 });

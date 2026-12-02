@@ -55,3 +55,31 @@ export function filterCandidatesWithinBoundary(candidates, features) {
   return candidates.filter(candidate =>
     findFeatureAtPoint(features, candidate.lat, candidate.lng));
 }
+
+export function getBoundarySearchCenter(features) {
+  let minLat = Infinity;
+  let minLng = Infinity;
+  let maxLat = -Infinity;
+  let maxLng = -Infinity;
+
+  const visitCoordinates = coordinates => {
+    if (!Array.isArray(coordinates)) return;
+    if (Number.isFinite(coordinates[0]) && Number.isFinite(coordinates[1])) {
+      minLng = Math.min(minLng, coordinates[0]);
+      maxLng = Math.max(maxLng, coordinates[0]);
+      minLat = Math.min(minLat, coordinates[1]);
+      maxLat = Math.max(maxLat, coordinates[1]);
+      return;
+    }
+    coordinates.forEach(visitCoordinates);
+  };
+
+  features.forEach(feature => visitCoordinates(feature.geometry?.coordinates));
+  if (![minLat, minLng, maxLat, maxLng].every(Number.isFinite)) {
+    throw new Error('경계 데이터에서 유효한 좌표를 찾을 수 없습니다.');
+  }
+  return {
+    lat: (minLat + maxLat) / 2,
+    lng: (minLng + maxLng) / 2,
+  };
+}

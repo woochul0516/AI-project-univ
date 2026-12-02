@@ -6,7 +6,11 @@ import {
 } from './analysis-model.mjs?v=live-competitor-count-1';
 import { collectNearbyPlaces } from './nearby-store-model.mjs?v=live-competitor-count-1';
 import { askConsultant } from './chatbot-model.mjs?v=gemini-consultation-1';
-import { filterCandidatesWithinBoundary, findFeatureAtPoint } from './geo-boundary.mjs?v=anyang-search-filter-1';
+import {
+  filterCandidatesWithinBoundary,
+  findFeatureAtPoint,
+  getBoundarySearchCenter,
+} from './geo-boundary.mjs?v=anyang-search-filter-2';
 
 const OUTSIDE_ANYANG_MESSAGE = '안양시 내의 위치를 선택해주세요';
 const MODEL_SUPPORTED_INDUSTRIES = new Set([
@@ -96,6 +100,7 @@ let addressRequestId = 0;
 let searchRequestId = 0;
 let searchCandidates = [];
 let boundaryFeatures = [];
+let boundarySearchCenter;
 let commercialFeatures = [];
 let boundariesReady = false;
 let radius = 500;
@@ -555,6 +560,7 @@ function loadBoundaries() {
         }
       });
       boundaryFeatures = adminGeoJSON.features;
+      boundarySearchCenter = getBoundarySearchCenter(boundaryFeatures);
       commercialFeatures = commercialGeoJSON.features;
       drawBoundaries();
       drawCommercialBoundaries();
@@ -1073,9 +1079,9 @@ function searchLocations(query) {
 
   placeService.keywordSearch(query, (results, status) => finish('place', results, status), {
     size: 5,
-    sort: 'accuracy',
-    location: map.getCenter(),
-    radius: 10000,
+    sort: 'distance',
+    location: new kakao.maps.LatLng(boundarySearchCenter.lat, boundarySearchCenter.lng),
+    radius: 20000,
   });
   geocoder.addressSearch(query, (results, status) => finish('address', results, status));
 }
