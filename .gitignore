@@ -1,7 +1,9 @@
 config.js
+/checklist.md
 *.pdf
 *.pptx
 /AI_project/
+*.mov
 
 # macOS
 .DS_Store
