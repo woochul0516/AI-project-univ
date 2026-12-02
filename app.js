@@ -6,7 +6,7 @@ import {
 } from './analysis-model.mjs?v=live-competitor-count-1';
 import { collectNearbyPlaces } from './nearby-store-model.mjs?v=live-competitor-count-1';
 import { askConsultant } from './chatbot-model.mjs?v=gemini-consultation-1';
-import { findFeatureAtPoint } from './geo-boundary.mjs';
+import { filterCandidatesWithinBoundary, findFeatureAtPoint } from './geo-boundary.mjs?v=anyang-search-filter-1';
 
 const OUTSIDE_ANYANG_MESSAGE = '안양시 내의 위치를 선택해주세요';
 const MODEL_SUPPORTED_INDUSTRIES = new Set([
@@ -983,15 +983,7 @@ function mergeSearchCandidates(addressResults, placeResults, query) {
     seen.add(key);
     return true;
   });
-  return uniqueCandidates
-    .map((candidate, index) => ({
-      candidate,
-      index,
-      insideAnyang: Boolean(findFeatureAtPoint(boundaryFeatures, candidate.lat, candidate.lng)),
-    }))
-    .sort((left, right) => Number(right.insideAnyang) - Number(left.insideAnyang) || left.index - right.index)
-    .slice(0, 5)
-    .map(({ candidate }) => candidate);
+  return filterCandidatesWithinBoundary(uniqueCandidates, boundaryFeatures).slice(0, 5);
 }
 
 function renderSearchResults(candidates) {
@@ -1066,8 +1058,8 @@ function searchLocations(query) {
       renderSearchResults(candidates);
       setNotice(
         hasFailure
-          ? `일부 검색 결과를 불러오지 못했습니다. 검색 후보 ${candidates.length}개 중 위치를 선택해 주세요.`
-          : `검색 결과 ${candidates.length}개를 찾았습니다. 목록에서 위치를 선택해 주세요.`,
+          ? `일부 검색 결과를 불러오지 못했습니다. 안양시 내 검색 후보 ${candidates.length}개 중 위치를 선택해 주세요.`
+          : `안양시 내 검색 결과 ${candidates.length}개를 찾았습니다. 목록에서 위치를 선택해 주세요.`,
         hasFailure ? 'error' : 'success',
       );
     } else if (hasFailure) {
@@ -1075,7 +1067,7 @@ function searchLocations(query) {
       setNotice('검색에 실패했습니다. 잠시 후 다시 시도해 주세요.', 'error');
     } else {
       searchResults.setAttribute('aria-busy', 'false');
-      setNotice('검색 결과가 없습니다. 장소명, 역명 또는 주소를 바꿔 검색해 주세요.', 'error');
+      setNotice('안양시 내 검색 결과가 없습니다. 장소명, 역명 또는 주소를 바꿔 검색해 주세요.', 'error');
     }
   };
 

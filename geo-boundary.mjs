@@ -50,3 +50,8 @@ export function featureContainsPoint(feature, lat, lng) {
 export function findFeatureAtPoint(features, lat, lng) {
   return features.find(feature => featureContainsPoint(feature, lat, lng));
 }
+
+export function filterCandidatesWithinBoundary(candidates, features) {
+  return candidates.filter(candidate =>
+    findFeatureAtPoint(features, candidate.lat, candidate.lng));
+}

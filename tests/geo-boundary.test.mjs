@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { featureContainsPoint, findFeatureAtPoint } from '../geo-boundary.mjs';
+import {
+  featureContainsPoint,
+  filterCandidatesWithinBoundary,
+  findFeatureAtPoint,
+} from '../geo-boundary.mjs';
 
 const polygon = coordinates => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates } });
 const outerRing = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
@@ -34,4 +38,18 @@ test('멀티폴리곤과 GeoJSON Feature geometry를 판정한다', () => {
   assert.equal(featureContainsPoint(feature, 11, 11), true);
   assert.equal(featureContainsPoint(feature, 7, 7), false);
   assert.equal(featureContainsPoint({ type: 'Point', coordinates: [2, 2] }, 2, 2), false);
+});
+
+test('검색 후보에서 행정 경계 밖 위치를 제외한다', () => {
+  const feature = polygon([outerRing]);
+  const candidates = [
+    { title: '안양 안', lat: 2, lng: 2 },
+    { title: '안양 밖', lat: 5, lng: 2 },
+    { title: '안양 경계', lat: 2, lng: 0 },
+  ];
+
+  assert.deepEqual(
+    filterCandidatesWithinBoundary(candidates, [feature]),
+    [candidates[0], candidates[2]],
+  );
 });
