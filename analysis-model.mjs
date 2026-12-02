@@ -47,7 +47,8 @@ export const INDUSTRIES = Object.freeze([
   { code: 'snack', label: '분식 · 간편식' },
 ]);
 
-export const RADII = Object.freeze([300, 500, 1000]);
+export const ANALYSIS_RADIUS_M = 500;
+const SAVED_CANDIDATE_RADII = Object.freeze([300, 500, 1000]);
 export const MAX_CANDIDATES = 3;
 export const STORAGE_KEY = 'mildang-randomforest-annual-comparison-v1';
 
@@ -114,13 +115,15 @@ function validateInput({ industry, latitude, longitude, radius }) {
       !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     throw new AnalysisError('유효한 지도 위치를 선택해 주세요.', 'INVALID_LOCATION');
   }
-  if (!RADII.includes(radius)) throw new AnalysisError('분석 반경을 다시 선택해 주세요.', 'INVALID_RADIUS');
+  if (radius !== undefined && radius !== ANALYSIS_RADIUS_M) {
+    throw new AnalysisError('분석 반경은 500m로 고정되어 있습니다.', 'INVALID_RADIUS');
+  }
 }
 
 function validateAnalysisResponse(response) {
   if (!response || response.status !== 'success' ||
       typeof response.sales !== 'number' || !Number.isFinite(response.sales) || response.sales < 0 ||
-      !RADII.includes(response.radius) ||
+      response.radius !== ANALYSIS_RADIUS_M ||
       ['competitor_count', 'foot_traffic', 'accessibility_score'].some(key =>
         response[key] !== undefined && response[key] !== null &&
         (typeof response[key] !== 'number' || !Number.isFinite(response[key]) || response[key] < 0)) ||
@@ -146,12 +149,16 @@ export async function analyzeLocation(input, { signal, scenario = 'success', api
     throw new AnalysisError(message, code);
   }
   if (scenario === 'invalid_response') {
-    return validateAnalysisResponse({ status: 'success', sales: 'invalid', radius: input.radius });
+    return validateAnalysisResponse({ status: 'success', sales: 'invalid', radius: ANALYSIS_RADIUS_M });
   }
 
-  const { latitude, longitude, industry, radius } = input;
+  const { latitude, longitude, industry } = input;
   if (apiUrl) {
-    const query = new URLSearchParams({ latitude, longitude, industry, radius });
+    const query = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      industry,
+    });
     let response;
     let result;
     try {
@@ -167,7 +174,7 @@ export async function analyzeLocation(input, { signal, scenario = 'success', api
     if (!response.ok) {
       throw new AnalysisError(result?.error || '분석 요청에 실패했습니다. 조건을 확인해 주세요.', 'ANALYSIS_FAILED');
     }
-    if (result?.mock !== false || result.radius !== radius || !Number.isInteger(result.reference_year) ||
+    if (result?.mock !== false || result.radius !== ANALYSIS_RADIUS_M || !Number.isInteger(result.reference_year) ||
         !Number.isFinite(result.reference_distance_m) || !Number.isFinite(result.annual_sales) ||
         typeof result.reference_market_id !== 'string' ||
         !Number.isFinite(result.reference_latitude) || result.reference_latitude < -90 || result.reference_latitude > 90 ||
@@ -204,15 +211,14 @@ export async function analyzeLocation(input, { signal, scenario = 'success', api
     return validateAnalysisResponse(result);
   }
 
-  const seed = Math.abs(Math.round(latitude * 100000) * 31 + Math.round(longitude * 100000) * 19 + radius);
-  const scale = 1 + (radius - 500) / 5000;
+  const seed = Math.abs(Math.round(latitude * 100000) * 31 + Math.round(longitude * 100000) * 19 + ANALYSIS_RADIUS_M);
   return validateAnalysisResponse({
     status: 'success',
-    sales: Math.round(((2100 + (seed % 550) * 2) * INDUSTRY_FACTORS[industry] * scale) / 10) * 100000,
+    sales: Math.round(((2100 + (seed % 550) * 2) * INDUSTRY_FACTORS[industry]) / 10) * 100000,
     competitor_count: seed % 13 === 0 ? null : 8 + (seed % 24),
     foot_traffic: seed % 7 === 0 ? null : 3200 + (seed % 14) * 530,
     accessibility_score: seed % 11 === 0 ? null : 58 + (seed % 36),
-    radius,
+    radius: ANALYSIS_RADIUS_M,
     mock: true,
   });
 }
@@ -273,10 +279,10 @@ function menuIdeaFor(industry, band) {
   return `메뉴 테스트 아이디어: ${ideas.direction}\n메뉴 예시: ${ideas.menu[industry] || '대표 메뉴의 1인분·세트 구성을 비교해 보세요.'}.`;
 }
 
-export async function generateReport({ location, industry, radius }, {
+export async function generateReport({ location, industry }, {
   signal, scenario = 'success', analysis,
 } = {}) {
-  if (!location || !INDUSTRY_FACTORS[industry] || !RADII.includes(radius)) {
+  if (!location || !INDUSTRY_FACTORS[industry]) {
     throw new AnalysisError('분석 조건을 확인한 뒤 다시 시도해 주세요.', 'INVALID_REQUEST');
   }
   await delay(scenario === 'report_error' ? 500 : 450, signal);
@@ -293,13 +299,13 @@ export async function generateReport({ location, industry, radius }, {
     const summary = `${location.name}의 ${industryName} 예상 연매출 참고값은 ${displayMoney(analysis.annual_sales)}입니다.`;
     const nearbyCompetitorCount = analysis.competitor_count_source === 'kakao_places' &&
       Number.isFinite(analysis.competitor_count)
-      ? `카카오맵 키워드 검색 결과: 반경 ${radius}m 내 ${analysis.competitor_count.toLocaleString('ko-KR')}곳 (실제 전체 점포 수와 차이가 날 수 있습니다).`
+      ? `카카오맵 키워드 검색 결과: 반경 ${ANALYSIS_RADIUS_M}m 내 ${analysis.competitor_count.toLocaleString('ko-KR')}곳 (실제 전체 점포 수와 차이가 날 수 있습니다).`
       : '카카오맵 키워드 검색 결과를 확인할 수 없습니다.';
     const comparison = [
       `${benchmark.year}년 ${industryName} 관측 상권 ${benchmark.sample_count}곳 기준. 매출 예측값을 관측된 점포당 연매출 참고값 분포와 비교했습니다.`,
       formatPercentile('연매출 예측값', benchmark.annual_sales_percentile),
       nearbyCompetitorCount,
-      formatPercentile(`관측 상권의 ${radius}m 동종 점포 수`, benchmark.competitor_count_percentile),
+      formatPercentile(`관측 상권의 ${ANALYSIS_RADIUS_M}m 동종 점포 수`, benchmark.competitor_count_percentile),
       formatPercentile('행정동 평균 유동인구', benchmark.foot_traffic_percentile),
     ].join('\n');
     const ageProfile = analysis.age_profile;
@@ -386,7 +392,7 @@ export function sameCandidatePlace(left, right) {
 
 function isCandidate(value) {
   return value && typeof value.id === 'string' && typeof value.label === 'string' &&
-    INDUSTRY_FACTORS[value.industry] && RADII.includes(value.radius) &&
+    INDUSTRY_FACTORS[value.industry] && SAVED_CANDIDATE_RADII.includes(value.radius) &&
     typeof value.mock === 'boolean' &&
     Number.isFinite(value.latitude) && Number.isFinite(value.longitude) &&
     Number.isFinite(value.sales) && value.sales >= 0 &&
@@ -442,7 +448,7 @@ export function createCandidate(result, context) {
     id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
     label: context.location.name,
     industry: context.industry,
-    radius: context.radius,
+    radius: ANALYSIS_RADIUS_M,
     latitude: context.location.lat,
     longitude: context.location.lng,
     sales: result.annual_sales ?? result.sales,

@@ -48,7 +48,7 @@ test('창업 업종 대분류와 세부 업종을 분석 코드로 지원한다'
     category.subcategories.map(subcategory => subcategory.code)
       .concat(category.subcategories.length ? [] : category.code));
   const results = await Promise.all(industryCodes.map(industry => analyzeLocation({
-    industry, latitude: 37.39, longitude: 126.95, radius: 500,
+    industry, latitude: 37.39, longitude: 126.95,
   })));
   assert.equal(results.length, 12);
   assert.ok(results.every(result => result.mock && result.radius === 500));
@@ -61,6 +61,7 @@ test('창업 업종 대분류와 세부 업종을 분석 코드로 지원한다'
   };
   const sushiResult = results[industryCodes.indexOf(context.industry)];
   const sushiCandidate = createCandidate(sushiResult, context);
+  assert.equal(createCandidate(sushiResult, { ...context, radius: 1000 }).radius, 500);
   const saved = addCandidate([], sushiCandidate);
   assert.equal(saved[0].industry, context.industry);
   assert.equal(filterCandidates(saved, { ...context, mock: true }).length, 1);
@@ -119,6 +120,9 @@ test('가상 분석 응답의 금액 변환과 API 오류 시나리오를 검증
   });
   assert.equal(result.mock, true);
   assert.equal(result.radius, 500);
+  await assert.rejects(analyzeLocation({
+    industry: 'cafe', latitude: 37.39, longitude: 126.95, radius: 300,
+  }), error => error.code === 'INVALID_RADIUS');
   assert.match(formatWonToManwon(result.sales), /^\d{1,3}(,\d{3})*$/);
   await assert.rejects(analyzeLocation({
     industry: 'cafe', latitude: 37.39, longitude: 126.95, radius: 500,

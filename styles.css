@@ -15,10 +15,6 @@
   --line: #dce4f0;
   --blue: #245bff;
   --lime: #d8ff3e;
-  --radius-option-background: #fff;
-  --radius-option-foreground: #5f6b82;
-  --radius-option-active-background: #245bff;
-  --radius-option-active-foreground: #fff;
   --primary-button-foreground: #fff;
   --paper: #fff;
   --header-background: #f7f9fc;
@@ -287,10 +283,6 @@ html { overflow-x: clip; }
 .input-wrap select option { color: var(--ink); background: #fff; }
 .field-chevron { position: absolute; right: 11px; color: #73809a; pointer-events: none; }
 .field-help { display: block; margin-top: 6px; color: #79869c; font-size: 12px; line-height: 1.55; }
-.radius-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.radius-options button { min-height: 44px; color: var(--radius-option-foreground); border: 1px solid var(--line); border-radius: 7px; background: var(--radius-option-background); font-size: 14px; font-weight: 600; transition: color .16s ease, border-color .16s ease, background .16s ease; }
-.radius-options button:hover { border-color: #a9bbff; }
-.radius-options button.selected { color: var(--radius-option-active-foreground); border-color: var(--radius-option-active-background); background: var(--radius-option-active-background); }
 .search-form { margin: 0 0 18px; }
 .search-form label { display: block; margin-bottom: 7px; color: #33425f; font-size: 14px; font-weight: 700; }
 .search-control { display: flex; min-height: 50px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: #f8faff; }
@@ -694,6 +686,7 @@ html { overflow-x: clip; }
   .studio-workspace { display: block; height: calc(100dvh - 68px); min-height: 620px; overflow: hidden; padding-bottom: 0; }
   .studio-map { position: absolute; inset: 0; height: auto; min-height: 0; }
   .map-tip { top: 18px; right: 22px; padding: 10px 13px; }
+  .map-attribution { right: 22px; bottom: 165px; padding: 7px 10px; border-radius: 8px; font-size: 11px; }
   .studio-panel {
     position: absolute;
     inset: 20px auto 20px 22px;
@@ -806,10 +799,6 @@ html { overflow-x: clip; }
   --line: #33435b;
   --blue: #87a3ff;
   --paper: #151f31;
-  --radius-option-background: #151f31;
-  --radius-option-foreground: #bdc9dc;
-  --radius-option-active-background: #87a3ff;
-  --radius-option-active-foreground: #101a2a;
   --primary-button-foreground: #101a2a;
   --header-background: #080f1c;
   --header-foreground: #f1f5fb;
@@ -943,8 +932,6 @@ html { overflow-x: clip; }
   background: #202b3d;
 }
 :root[data-theme="dark"] .metric-card { border-color: #33435b; background: #151f31; }
-:root[data-theme="dark"] .radius-options button { border-color: #33435b; }
-:root[data-theme="dark"] .radius-options button.selected { color: var(--radius-option-active-foreground); border-color: var(--radius-option-active-background); background: var(--radius-option-active-background); }
 :root[data-theme="dark"] .nearby-stores h3 { color: #e7edf7; }
 :root[data-theme="dark"] .nearby-stores #nearby-store-list { color: #b8c3d5; }
 :root[data-theme="dark"] .nearby-stores #nearby-store-list .nearby-store-item { border-color: #33435b; background: #151f31; }

@@ -25,7 +25,7 @@ CODE = "산업분류코드"
 COORDS = ["위도", "경도"]
 MONTHS_PER_YEAR = 12
 MAX_DISTANCE_M = 1000
-ANALYSIS_RADII_M = {300, 500, 1000}
+ANALYSIS_RADIUS_M = 500
 EARTH_RADIUS_M = 6371008.8
 MAX_CHAT_REQUEST_BYTES = 256 * 1024
 ANNUAL_TARGET = "점포당_연매출_참고값"
@@ -170,11 +170,9 @@ class Predictor:
         # 입력은 고정된 관측 행이므로 모든 대표점의 모델 추론을 시작할 때 한 번만 수행한다.
         self.annual_sales = self.model.predict(self.data[self.features])
 
-    def predict(self, latitude, longitude, industry, radius):
+    def predict(self, latitude, longitude, industry):
         if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
             raise ValueError("유효한 지도 위치를 선택해 주세요.")
-        if radius not in ANALYSIS_RADII_M:
-            raise ValueError("분석 반경은 300m, 500m 또는 1km를 선택해 주세요.")
         code = INDUSTRY_CODES.get(industry)
         if code is None:
             raise ValueError("선택한 업종의 학습 자료가 없습니다. 한식·일식·중식의 지원 업종을 선택해 주세요.")
@@ -182,7 +180,7 @@ class Predictor:
             raise ValueError("안양시 안의 위치를 선택해 주세요.")
 
         candidates = self.data.loc[
-            self.data[CODE].eq(code) & self.data["분석반경_m"].eq(radius)
+            self.data[CODE].eq(code) & self.data["분석반경_m"].eq(ANALYSIS_RADIUS_M)
         ]
         points = np.radians(candidates[COORDS].to_numpy(dtype=float))
         lat, lon = np.radians([latitude, longitude])
@@ -247,7 +245,7 @@ class Predictor:
             ],
             "peer_benchmark": peer_benchmark,
             "model_evaluation": self.model_evaluation,
-            "radius": radius,
+            "radius": ANALYSIS_RADIUS_M,
             "mock": False,
         }
 
@@ -296,14 +294,23 @@ class Handler(SimpleHTTPRequestHandler):
             latitude = float(params["latitude"][0])
             longitude = float(params["longitude"][0])
             industry = params["industry"][0]
-            radius = int(params["radius"][0])
         except (KeyError, ValueError):
-            status, result = 400, {"error": "좌표, 업종 및 반경을 확인해 주세요."}
+            status, result = 400, {"error": "좌표와 업종을 확인해 주세요."}
         else:
-            try:
-                result = self.predictor.predict(latitude, longitude, industry, radius)
-            except ValueError as error:
-                status, result = 422, {"error": str(error)}
+            requested_radius = params.get("radius")
+            if requested_radius:
+                try:
+                    radius = int(requested_radius[0])
+                except ValueError:
+                    status, result = 400, {"error": "분석 반경은 500m로 고정되어 있습니다."}
+                else:
+                    if radius != ANALYSIS_RADIUS_M:
+                        status, result = 400, {"error": "분석 반경은 500m로 고정되어 있습니다."}
+            if status == 200:
+                try:
+                    result = self.predictor.predict(latitude, longitude, industry)
+                except ValueError as error:
+                    status, result = 422, {"error": str(error)}
 
         body = json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_response(status)

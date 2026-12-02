@@ -1,9 +1,9 @@
 import {
-  INDUSTRIES, INDUSTRY_CATEGORIES, RADII, MAX_CANDIDATES, COMPARISON_METRICS,
+  ANALYSIS_RADIUS_M, INDUSTRIES, INDUSTRY_CATEGORIES, MAX_CANDIDATES, COMPARISON_METRICS,
   addCandidate, analyzeLocation, createCandidate, displayMoney,
   formatAnnualSales, generateReport, metricText, readCandidates,
   sameCandidatePlace, writeCandidates,
-} from './analysis-model.mjs?v=admin-dong-foot-traffic-1';
+} from './analysis-model.mjs?v=fixed-500m-1';
 import { collectNearbyPlaces } from './nearby-store-model.mjs?v=live-competitor-count-1';
 import { askConsultant } from './chatbot-model.mjs?v=gemini-consultation-1';
 import {
@@ -104,7 +104,6 @@ let boundaryFeatures = [];
 let boundarySearchCenter;
 let commercialFeatures = [];
 let boundariesReady = false;
-let radius = 500;
 let currentSelection = null;
 let currentAnalysis = null;
 let currentAnalysisContext = null;
@@ -285,7 +284,7 @@ function loadNearbyStores(context) {
     });
   };
   document.getElementById('nearby-store-radius').textContent =
-    `카카오맵 점포 검색 · 선택 반경 ${context.radius}m 이내`;
+    `카카오맵 점포 검색 · ${ANALYSIS_RADIUS_M}m 이내`;
   nearbyStoreOverlays.forEach(overlay => overlay.setMap(null));
   nearbyStoreOverlays = [];
   list.replaceChildren(createElement('p', 'nearby-store-status', '카카오맵에서 주변 점포를 찾고 있습니다.'));
@@ -301,7 +300,7 @@ function loadNearbyStores(context) {
   let searchFailed = false;
   const renderMatches = () => {
     if (currentAnalysisContext !== context) return;
-    const nearbyPlaces = collectNearbyPlaces(searchResults, context.location, context.radius);
+    const nearbyPlaces = collectNearbyPlaces(searchResults, context.location, ANALYSIS_RADIUS_M);
     setLiveCompetitorCount(context, searchFailed ? null : nearbyPlaces.length);
     list.replaceChildren();
     const nearestStores = nearbyPlaces.slice(0, 5);
@@ -352,8 +351,8 @@ function loadNearbyStores(context) {
       const bounds = new kakao.maps.LatLngBounds();
       const lat = context.location.lat;
       const lng = context.location.lng;
-      const latOffset = context.radius / 111320;
-      const lngOffset = context.radius / (111320 * Math.cos(lat * Math.PI / 180));
+      const latOffset = ANALYSIS_RADIUS_M / 111320;
+      const lngOffset = ANALYSIS_RADIUS_M / (111320 * Math.cos(lat * Math.PI / 180));
       bounds.extend(new kakao.maps.LatLng(lat - latOffset, lng - lngOffset));
       bounds.extend(new kakao.maps.LatLng(lat + latOffset, lng + lngOffset));
       nearestStores.forEach(({ place }) => bounds.extend(new kakao.maps.LatLng(Number(place.y), Number(place.x))));
@@ -362,7 +361,7 @@ function loadNearbyStores(context) {
     if (!list.children.length) {
       list.append(createElement('p', 'nearby-store-status', searchFailed
         ? '카카오맵 점포 검색에 실패했습니다. 지도 키와 검색 API 설정을 확인해 주세요.'
-        : `${context.radius}m 안에서 카카오맵 점포 정보를 찾지 못했습니다.`));
+        : `${ANALYSIS_RADIUS_M}m 안에서 카카오맵 점포 정보를 찾지 못했습니다.`));
     }
   };
   const finishQuery = () => {
@@ -384,7 +383,7 @@ function loadNearbyStores(context) {
       finishQuery();
     };
     placeService.keywordSearch(query, handlePage, {
-      location: position, radius: context.radius, sort: 'distance', size: 15,
+      location: position, radius: ANALYSIS_RADIUS_M, sort: 'distance', size: 15,
     });
   });
 }
@@ -457,7 +456,7 @@ function updateSelection(position, address, dongName = '—') {
   currentSelection.commercialArea = area.name;
   radiusCircle?.setMap(map);
   radiusCircle?.setPosition(position);
-  radiusCircle?.setRadius(radius);
+  radiusCircle?.setRadius(ANALYSIS_RADIUS_M);
   setAnalyzeAvailability();
 }
 
@@ -604,7 +603,7 @@ function initMap() {
     radiusCircle = new kakao.maps.Circle({
       map: null,
       center,
-      radius,
+      radius: ANALYSIS_RADIUS_M,
       strokeWeight: 2,
       strokeColor: '#245bff',
       strokeOpacity: 0.85,
@@ -692,21 +691,6 @@ function updateSubcategoryOptions() {
   subcategoryGroup.hidden = subcategories.length === 0;
 }
 
-function setRadius(nextRadius) {
-  if (!RADII.includes(nextRadius)) return;
-  if (nextRadius !== radius) {
-    resetAnalysis();
-    radius = nextRadius;
-  }
-  document.querySelectorAll('[data-radius]').forEach(button => {
-    const selected = Number(button.dataset.radius) === radius;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  radiusCircle?.setRadius(radius);
-  renderCandidates();
-}
-
 function renderCandidates() {
   const entries = [...candidates];
   renderCandidateMapMarkers(entries);
@@ -722,7 +706,7 @@ function renderCandidates() {
     empty.className = 'studio-tray-empty';
     empty.append('분석 결과를 담아보세요.');
     const hint = document.createElement('span');
-    hint.textContent = '업종·반경과 관계없이 최대 3개까지 담을 수 있습니다.';
+    hint.textContent = '업종과 관계없이 최대 3개까지 담을 수 있습니다.';
     empty.append(hint);
     candidateList.append(empty);
     return;
@@ -791,11 +775,10 @@ function loadCandidate(candidate) {
   industrySelect.value = category.code;
   updateSubcategoryOptions();
   if (category.subcategories.length) subcategorySelect.value = candidate.industry;
-  setRadius(candidate.radius);
   searchInput.value = '';
   map.setLevel(4);
   updateSelection(position, candidate.label, district.properties.adm_nm.replace(/^경기도 /, ''));
-  setNotice(`${candidate.label} 후보 조건을 불러왔습니다. 분석 결과를 갱신합니다.`, 'success');
+  setNotice(`${candidate.label} 후보를 불러왔습니다. 500m 반경으로 다시 분석합니다.`, 'success');
   handleAnalyze();
 }
 
@@ -835,7 +818,7 @@ function updateSaveButton() {
   if (!currentAnalysis || !currentAnalysisContext) return;
   const duplicate = candidates.some(item => sameCandidatePlace(item, {
     industry: currentAnalysisContext.industry,
-    radius: currentAnalysisContext.radius,
+    radius: ANALYSIS_RADIUS_M,
     mock: currentAnalysis.mock,
     latitude: currentAnalysisContext.location.lat,
     longitude: currentAnalysisContext.location.lng,
@@ -878,7 +861,7 @@ async function handleAnalyze() {
   const requestId = ++analysisRequestId;
   const context = {
     industry: selectedIndustryCode(),
-    radius,
+    radius: ANALYSIS_RADIUS_M,
     location: { ...currentSelection },
   };
   currentAnalysis = null;
@@ -894,7 +877,6 @@ async function handleAnalyze() {
       industry: context.industry,
       latitude: context.location.lat,
       longitude: context.location.lng,
-      radius: context.radius,
     }, {
       signal: controller.signal,
       apiUrl: '/api/analysis',
@@ -1328,7 +1310,7 @@ async function handleConsultationSubmit(event) {
         location: currentAnalysisContext.location.name,
         industryCode: currentAnalysisContext.industry,
         industryName,
-        radius: currentAnalysisContext.radius,
+        radius: ANALYSIS_RADIUS_M,
       },
       analysis: {
         mock: currentAnalysis.mock,
@@ -1431,9 +1413,6 @@ subcategorySelect.addEventListener('change', () => {
   resetAnalysis();
   renderCandidates();
 });
-document.querySelectorAll('[data-radius]').forEach(button => {
-  button.addEventListener('click', () => setRadius(Number(button.dataset.radius)));
-});
 document.querySelectorAll('.quick-location-grid button').forEach(button => {
   button.addEventListener('click', () => {
     if (!map || !boundariesReady) {
@@ -1480,7 +1459,6 @@ document.getElementById('reset-button').addEventListener('click', () => {
   resetAnalysis();
   industrySelect.value = INDUSTRY_CATEGORIES[0].code;
   updateSubcategoryOptions();
-  setRadius(500);
   currentSelection = null;
   marker?.setMap(null);
   radiusCircle?.setMap(null);
@@ -1493,7 +1471,7 @@ document.getElementById('reset-button').addEventListener('click', () => {
   selectedCheck.hidden = true;
   setAnalyzeAvailability();
   renderCandidates();
-  setNotice('업종과 반경을 초기화했습니다. 지도에서 위치를 선택해 주세요.');
+  setNotice('조건을 초기화했습니다. 지도에서 위치를 선택해 주세요.');
   document.querySelector('.studio-panel-content').scrollTo({ top: 0, behavior: 'smooth' });
 });
 

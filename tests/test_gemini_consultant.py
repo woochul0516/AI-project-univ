@@ -127,7 +127,7 @@ class GeminiConsultantTests(unittest.TestCase):
         )
         self.assertEqual(request_body["generationConfig"]["maxOutputTokens"], 4096)
         self.assertIn("금액을 가정하거나 예산 활용 항목을 만들지 마세요", system_instruction)
-        self.assertIn("반경이 300m가 아니면 300m 점포 수라고 부르지 마세요", system_instruction)
+        self.assertIn("고정된 500m 분석 반경 기준", system_instruction)
         self.assertIn("실제 매출·순이익·성공 가능성", system_instruction)
         self.assertIn("확인된 사실과 제안·가설은 표현으로 구분", system_instruction)
         self.assertIn("가장 최근 사용자 메시지의 질문이나 요청을 최우선", system_instruction)
