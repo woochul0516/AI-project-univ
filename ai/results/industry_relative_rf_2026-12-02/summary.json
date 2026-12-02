@@ -1,0 +1,70 @@
+{
+  "dataset_rows": 2046,
+  "feature_count": 16,
+  "group_split": {
+    "train_rows_all_radii": 1677,
+    "test_rows_all_radii": 369,
+    "train_groups": 53,
+    "test_groups": 14,
+    "train_rows_500m": 559,
+    "test_rows_500m": 123,
+    "test_size": 0.2,
+    "random_state": 42
+  },
+  "cv": "3-fold GroupKFold by market ID; fold-local preprocessing and target means",
+  "baseline_parameters": {
+    "max_depth": 6,
+    "max_features": 0.7,
+    "min_samples_leaf": 5,
+    "min_samples_split": 2,
+    "n_estimators": 100,
+    "bootstrap": true,
+    "max_samples": null
+  },
+  "industry_model_support_threshold": {
+    "minimum_training_rows": 30,
+    "minimum_training_groups": 15,
+    "under_supported_industries_use_pooled_fallback": true
+  },
+  "selected_candidate_by_training_cv_only": "industry_mean_relative_target",
+  "selected_parameters": {
+    "max_depth": 6,
+    "max_features": 0.7,
+    "min_samples_leaf": 5,
+    "min_samples_split": 2,
+    "n_estimators": 100,
+    "bootstrap": true,
+    "max_samples": null
+  },
+  "candidate_industry_metadata": {
+    "normalization_mean_codes": [
+      "56111",
+      "56112",
+      "56113",
+      "56114",
+      "56121",
+      "56122",
+      "56123",
+      "56129",
+      "56130",
+      "56191",
+      "56199"
+    ]
+  },
+  "active_holdout_metrics": {
+    "r2": 0.11098985780422088,
+    "mae": 224475757.14728567,
+    "rmse": 380500575.50389564
+  },
+  "candidate_holdout_metrics": {
+    "r2": 0.09565212170747583,
+    "mae": 213303397.67358106,
+    "rmse": 383768851.27621627
+  },
+  "cv_improved_all_three_metrics": false,
+  "holdout_improved_all_three_metrics": false,
+  "eligible_for_service_replacement": false,
+  "holdout_note": "This fixed grouped holdout was evaluated in prior work and is not an independent new test. It was used here once only for final confirmation; candidate selection used training-only grouped CV.",
+  "service_model_changed": false,
+  "experiment_seconds": 1.8
+}

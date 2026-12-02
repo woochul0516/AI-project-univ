@@ -1,0 +1,29 @@
+{
+  "training_rows": 2046,
+  "annual_market_industry_keys": 682,
+  "quarterly_sales_keys": 6060,
+  "quarter_count_for_target_keys": 4,
+  "snapshot_months": {
+    "202303": 346,
+    "202409": 336
+  },
+  "denominator_count_mismatches": 0,
+  "max_quarter_sum_error": 0.0,
+  "max_target_formula_error": 1.1920928955078125e-07,
+  "max_training_proxy_target_error": 0.0,
+  "target_quantiles_source_unit": {
+    "0.0": 61419.0,
+    "0.5": 177024202.83333334,
+    "0.95": 928302422.0,
+    "1.0": 3934269346.3333335
+  },
+  "unit_note": "The raw 매출금액 values are passed through without unit conversion before quarterly summation and division by store count. The included CSV schema does not state the source currency unit, so that external unit label cannot be independently verified from these repository files.",
+  "target_definition": "Four-quarter market-industry sales sum divided by a single observed year-specific store-count snapshot; this is a per-store reference proxy, not an annual-average-store-count target.",
+  "checks": {
+    "training_duplicate_keys": 0,
+    "audit_duplicate_keys": 0,
+    "quarterly_sales_duplicate_keys": 0,
+    "quarterly_store_duplicate_keys": 0,
+    "training_base_keys_not_three_radii": 0
+  }
+}
