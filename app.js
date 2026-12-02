@@ -1089,9 +1089,16 @@ function searchLocations(query) {
 function renderComparison() {
   document.getElementById('comparison-subtitle').textContent =
     `비교 목록 전체 · ${candidates.length}개 후보`;
+  document.getElementById('clear-candidates').disabled = candidates.length === 0;
   const container = document.getElementById('comparison-content');
   container.replaceChildren();
   const entries = [...candidates];
+  if (entries.length === 0) {
+    container.append(createElement('p', 'comparison-empty', '저장된 후보지가 없습니다. 분석 결과를 비교 목록에 추가해 주세요.'));
+    comparisonMapOverlays.forEach(overlay => overlay.setMap(null));
+    comparisonMapOverlays = [];
+    return;
+  }
 
   const locationSection = createElement('section', 'comparison-map-section');
   locationSection.append(createElement('h3', '', '후보 위치'));
@@ -1159,10 +1166,22 @@ function renderComparison() {
   table.append(thead, tbody);
   scroller.append(table);
   details.append(scroller);
-  details.append(createElement('p', 'comparison-note',
-    '동종 점포 수는 선택 반경 내 카카오맵 키워드 검색 결과입니다. 이전에 저장한 후보는 새 분석 전까지 점포 수가 표시되지 않습니다.'));
   container.append(details);
   window.requestAnimationFrame(() => renderComparisonMap(entries));
+}
+
+function clearSavedCandidates() {
+  if (candidates.length === 0 || !window.confirm('저장된 후보지를 모두 삭제할까요?')) return;
+  try {
+    writeCandidates(storage, []);
+    candidates = [];
+    renderCandidates();
+    updateSaveButton();
+    renderComparison();
+    showToast('저장된 후보지를 모두 삭제했습니다.', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
 }
 
 function renderComparisonMap(entries) {
@@ -1450,6 +1469,7 @@ compareButton.addEventListener('click', () => {
   renderComparison();
   comparisonDialog.showModal();
 });
+document.getElementById('clear-candidates').addEventListener('click', clearSavedCandidates);
 document.querySelectorAll('[data-close-dialog]').forEach(button => {
   button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close());
 });

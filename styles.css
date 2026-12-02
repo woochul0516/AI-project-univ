@@ -521,6 +521,10 @@ html { overflow-x: clip; }
 .studio-drawer[open] { animation: drawer-enter .22s ease-out; }
 .studio-drawer::backdrop { background: #101a3270; backdrop-filter: blur(3px); }
 .studio-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.comparison-reset-button { min-height: 36px; margin-top: 12px; padding: 7px 12px; color: #a63d46; border: 1px solid #e6c6ca; border-radius: 7px; background: #fff7f7; font-size: 12px; font-weight: 700; }
+.comparison-reset-button:hover:not(:disabled) { color: #872b34; border-color: #d7a6ac; background: #ffeded; }
+.comparison-reset-button:disabled { color: #929aaa; border-color: #e0e5ed; background: #f1f3f7; cursor: not-allowed; }
+.comparison-empty { margin: 24px 0; padding: 20px; color: #66758e; border: 1px dashed #cbd5e3; border-radius: 10px; text-align: center; }
 .comparison-close { position: sticky; top: 0; z-index: 5; margin: 0 0 -44px auto; }
 .studio-drawer h2 { margin: 8px 0; color: #1d2b48; font-size: 21px; letter-spacing: -.8px; }
 .studio-drawer-head p { margin: 0; color: #78859b; font-size: 13px; }
@@ -894,7 +898,7 @@ html { overflow-x: clip; }
 :root[data-theme="dark"] .studio-tray-empty span,
 :root[data-theme="dark"] .studio-tray-item span:not(.studio-item-index),
 :root[data-theme="dark"] .studio-drawer-head p,
-
+:root[data-theme="dark"] .comparison-empty,
 :root[data-theme="dark"] .comparison-table thead th small,
 :root[data-theme="dark"] .comparison-table tbody th small,
 :root[data-theme="dark"] .studio-drawer-note,
@@ -978,6 +982,10 @@ html { overflow-x: clip; }
 :root[data-theme="dark"] .studio-drawer::backdrop { background: #050a13b8; }
 :root[data-theme="dark"] .dialog-close { color: #d6dfec; background: #25334a; }
 :root[data-theme="dark"] .dialog-close:hover { background: #32425b; }
+:root[data-theme="dark"] .comparison-reset-button { color: #ffc2c5; border-color: #75434b; background: #39262d; }
+:root[data-theme="dark"] .comparison-reset-button:hover:not(:disabled) { color: #ffe2e3; border-color: #a85a63; background: #4a2d35; }
+:root[data-theme="dark"] .comparison-reset-button:disabled { color: #8795aa; border-color: #334054; background: #202b3d; }
+:root[data-theme="dark"] .comparison-empty { border-color: #46556c; }
 :root[data-theme="dark"] .guide-dialog { color: #e7edf7; border-color: #33435b; background: #111b2b; }
 :root[data-theme="dark"] .guide-dialog h2,
 :root[data-theme="dark"] .guide-step h3,
