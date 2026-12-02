@@ -43,6 +43,7 @@ const analysisContent = document.getElementById('analysis-content');
 const candidateList = document.getElementById('candidate-list');
 const candidateCount = document.getElementById('candidate-count');
 const compareButton = document.getElementById('compare-button');
+const clearCandidatesButton = document.getElementById('clear-candidates');
 const comparisonDialog = document.getElementById('comparison-dialog');
 const reportDialog = document.getElementById('report-dialog');
 const consultationButton = document.getElementById('open-consultation');
@@ -711,6 +712,7 @@ function renderCandidates() {
   renderCandidateMapMarkers(entries);
   candidateCount.textContent = `${entries.length}개`;
   compareButton.disabled = entries.length < 2;
+  clearCandidatesButton.disabled = entries.length === 0;
   compareButton.title = entries.length < 2
     ? '비교 목록에 후보를 2개 이상 담으면 비교할 수 있습니다.'
     : '비교 목록의 후보를 비교합니다.';
@@ -1089,7 +1091,7 @@ function searchLocations(query) {
 function renderComparison() {
   document.getElementById('comparison-subtitle').textContent =
     `비교 목록 전체 · ${candidates.length}개 후보`;
-  document.getElementById('clear-candidates').disabled = candidates.length === 0;
+  clearCandidatesButton.disabled = candidates.length === 0;
   const container = document.getElementById('comparison-content');
   container.replaceChildren();
   const entries = [...candidates];
@@ -1469,7 +1471,7 @@ compareButton.addEventListener('click', () => {
   renderComparison();
   comparisonDialog.showModal();
 });
-document.getElementById('clear-candidates').addEventListener('click', clearSavedCandidates);
+clearCandidatesButton.addEventListener('click', clearSavedCandidates);
 document.querySelectorAll('[data-close-dialog]').forEach(button => {
   button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close());
 });
