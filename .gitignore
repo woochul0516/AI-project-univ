@@ -1,6 +1,7 @@
 config.js
 *.pdf
 *.pptx
+/AI_project/
 
 # macOS
 .DS_Store
